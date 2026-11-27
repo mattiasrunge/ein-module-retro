@@ -22,12 +22,12 @@ type Shape =
 /** A console's pad: its body under the buttons, and its buttons. */
 type Pad = { body: ReactNode; buttons: Drawn[] };
 
-const VIEW = { width: 320, height: 140 };
+const VIEW = { width: 320, height: 124 };
 
 /** The d-pad's four arms around `x`,`y`, each a button of its own, and the hub they meet at. */
 function dpad(x: number, y: number, fill: string): { hub: ReactNode; arms: Drawn[] } {
-  const w = 18;
-  const arm = 20;
+  const w = 22;
+  const arm = 23;
   const half = w / 2;
   const rect = (rx: number, ry: number, rw: number, rh: number): Shape => ({ kind: 'rect', x: rx, y: ry, w: rw, h: rh, rx: 3, fill, ink: '#fff' });
   return {
@@ -42,98 +42,98 @@ function dpad(x: number, y: number, fill: string): { hub: ReactNode; arms: Drawn
 }
 
 const round = (x: number, y: number, r: number, fill: string, ink = '#fff'): Shape => ({ kind: 'round', x, y, r, fill, ink });
-const pill = (x: number, y: number, fill: string): Shape => ({ kind: 'pill', x, y, w: 30, h: 13, angle: -25, fill, ink: '#fff' });
+const pill = (x: number, y: number, fill: string): Shape => ({ kind: 'pill', x, y, w: 34, h: 15, angle: -25, fill, ink: '#fff' });
 const rect = (x: number, y: number, w: number, h: number, rx: number, fill: string): Shape => ({ kind: 'rect', x, y, w, h, rx, fill, ink: '#fff' });
 
 /** The Super NES's pad: the Super Famicom's four colours, the shoulders on its top. */
 function snes(): Pad {
-  const { hub, arms } = dpad(75, 80, '#2b2b30');
+  const { hub, arms } = dpad(72, 70, '#2b2b30');
   return {
     body: (
       <>
-        <rect x={20} y={26} width={280} height={108} rx={54} fill='#cfd0d8' stroke='#9a9ba6' strokeWidth={1.5} />
-        <circle cx={75} cy={80} r={40} fill='#bfc0c9' />
-        <circle cx={245} cy={80} r={44} fill='#a9a3c2' />
+        <rect x={16} y={18} width={288} height={104} rx={52} fill='#cfd0d8' stroke='#9a9ba6' strokeWidth={1.5} />
+        <circle cx={72} cy={70} r={44} fill='#bfc0c9' />
+        <circle cx={248} cy={70} r={46} fill='#a9a3c2' />
         {hub}
       </>
     ),
     buttons: [
-      { button: 'L', name: 'L', shape: rect(38, 8, 70, 20, 9, '#9a9ba6') },
-      { button: 'R', name: 'R', shape: rect(212, 8, 70, 20, 9, '#9a9ba6') },
+      { button: 'L', name: 'L', shape: rect(40, 2, 72, 20, 9, '#8a8b96') },
+      { button: 'R', name: 'R', shape: rect(208, 2, 72, 20, 9, '#8a8b96') },
       ...arms,
-      { button: 'SELECT', name: 'Select', shape: pill(143, 84, '#6c6d78') },
-      { button: 'START', name: 'Start', shape: pill(179, 84, '#6c6d78') },
-      { button: 'X', name: 'X', shape: round(245, 55, 14, '#3f5fb5') },
-      { button: 'Y', name: 'Y', shape: round(220, 80, 14, '#2f8f4e') },
-      { button: 'A', name: 'A', shape: round(270, 80, 14, '#c8342e') },
-      { button: 'B', name: 'B', shape: round(245, 105, 14, '#e0b31f', '#222') },
+      { button: 'SELECT', name: 'Select', shape: pill(141, 76, '#6c6d78') },
+      { button: 'START', name: 'Start', shape: pill(180, 76, '#6c6d78') },
+      { button: 'X', name: 'X', shape: round(248, 44, 15, '#3f5fb5') },
+      { button: 'Y', name: 'Y', shape: round(222, 70, 15, '#2f8f4e') },
+      { button: 'A', name: 'A', shape: round(274, 70, 15, '#c8342e') },
+      { button: 'B', name: 'B', shape: round(248, 96, 15, '#e0b31f', '#222') },
     ],
   };
 }
 
 /** The NES's pad: a grey box, its black face, B and A in red. */
 function nes(): Pad {
-  const { hub, arms } = dpad(80, 84, '#1d1d20');
+  const { hub, arms } = dpad(78, 66, '#1d1d20');
   return {
     body: (
       <>
-        <rect x={20} y={30} width={280} height={100} rx={6} fill='#d6d6d6' stroke='#9c9c9c' strokeWidth={1.5} />
-        <rect x={32} y={46} width={256} height={72} rx={4} fill='#1d1d20' />
-        <circle cx={80} cy={84} r={34} fill='#2a2a2e' />
+        <rect x={16} y={12} width={288} height={106} rx={6} fill='#d6d6d6' stroke='#9c9c9c' strokeWidth={1.5} />
+        <rect x={28} y={24} width={264} height={84} rx={4} fill='#1d1d20' />
+        <circle cx={78} cy={66} r={38} fill='#2a2a2e' />
         {hub}
       </>
     ),
     buttons: [
       ...arms,
-      { button: 'SELECT', name: 'Select', shape: rect(132, 90, 26, 11, 5, '#5c5c62') },
-      { button: 'START', name: 'Start', shape: rect(166, 90, 26, 11, 5, '#5c5c62') },
-      { button: 'B', name: 'B', shape: round(226, 88, 15, '#c8342e') },
-      { button: 'A', name: 'A', shape: round(266, 88, 15, '#c8342e') },
+      { button: 'SELECT', name: 'Select', shape: rect(126, 72, 32, 14, 6, '#5c5c62') },
+      { button: 'START', name: 'Start', shape: rect(164, 72, 32, 14, 6, '#5c5c62') },
+      { button: 'B', name: 'B', shape: round(226, 70, 17, '#c8342e') },
+      { button: 'A', name: 'A', shape: round(266, 70, 17, '#c8342e') },
     ],
   };
 }
 
 /** The Mega Drive's six-button pad: A, B and C under X, Y and Z, and Mode on its shoulder. */
 function megadrive(): Pad {
-  const { hub, arms } = dpad(80, 82, '#3a3a40');
+  const { hub, arms } = dpad(80, 68, '#3a3a40');
   return {
     body: (
       <>
-        <path d='M 40 40 Q 160 18 280 40 Q 312 80 280 122 Q 160 140 40 122 Q 8 80 40 40 Z' fill='#1f1f23' stroke='#44444c' strokeWidth={1.5} />
-        <circle cx={80} cy={82} r={36} fill='#2c2c32' />
+        <path d='M 40 20 Q 160 2 280 20 Q 316 64 280 112 Q 160 128 40 112 Q 4 64 40 20 Z' fill='#1f1f23' stroke='#55555e' strokeWidth={1.5} />
+        <circle cx={80} cy={68} r={40} fill='#2c2c32' />
         {hub}
       </>
     ),
     buttons: [
       ...arms,
-      { button: 'SELECT', name: 'Mode', shape: rect(238, 14, 40, 14, 6, '#3a3a40') },
-      { button: 'START', name: 'Start', shape: rect(146, 60, 30, 12, 6, '#3a3a40') },
-      { button: 'L', name: 'X', shape: round(212, 64, 10, '#3a3a40') },
-      { button: 'X', name: 'Y', shape: round(238, 58, 10, '#3a3a40') },
-      { button: 'R', name: 'Z', shape: round(264, 52, 10, '#3a3a40') },
-      { button: 'Y', name: 'A', shape: round(206, 96, 14, '#2c2c32') },
-      { button: 'B', name: 'B', shape: round(237, 89, 14, '#2c2c32') },
-      { button: 'A', name: 'C', shape: round(268, 82, 14, '#2c2c32') },
+      { button: 'SELECT', name: 'Mode', shape: rect(234, 2, 42, 15, 6, '#3a3a40') },
+      { button: 'START', name: 'Start', shape: rect(142, 44, 36, 15, 7, '#3a3a40') },
+      { button: 'L', name: 'X', shape: round(208, 56, 11, '#3a3a40') },
+      { button: 'X', name: 'Y', shape: round(236, 49, 11, '#3a3a40') },
+      { button: 'R', name: 'Z', shape: round(264, 42, 11, '#3a3a40') },
+      { button: 'Y', name: 'A', shape: round(204, 90, 15, '#34343b') },
+      { button: 'B', name: 'B', shape: round(236, 82, 15, '#34343b') },
+      { button: 'A', name: 'C', shape: round(268, 74, 15, '#34343b') },
     ],
   };
 }
 
 /** The Master System's pad: buttons 1 and 2; its Pause is the console's, which Start presses. */
 function mastersystem(): Pad {
-  const { hub, arms } = dpad(84, 82, '#2a2a2e');
+  const { hub, arms } = dpad(82, 66, '#2a2a2e');
   return {
     body: (
       <>
-        <rect x={20} y={32} width={280} height={96} rx={10} fill='#16161a' stroke='#3c3c44' strokeWidth={1.5} />
-        <circle cx={84} cy={82} r={36} fill='#202024' />
+        <rect x={16} y={14} width={288} height={104} rx={10} fill='#16161a' stroke='#44444c' strokeWidth={1.5} />
+        <circle cx={82} cy={66} r={40} fill='#202024' />
         {hub}
       </>
     ),
     buttons: [
       ...arms,
-      { button: 'START', name: 'Pause', shape: rect(146, 96, 30, 12, 3, '#3a3a40') },
-      { button: 'B', name: '1', shape: round(226, 84, 15, '#2a2a2e') },
-      { button: 'A', name: '2', shape: round(266, 84, 15, '#2a2a2e') },
+      { button: 'START', name: 'Pause', shape: rect(142, 74, 36, 15, 3, '#3a3a40') },
+      { button: 'B', name: '1', shape: round(226, 66, 17, '#2a2a2e') },
+      { button: 'A', name: '2', shape: round(268, 66, 17, '#2a2a2e') },
     ],
   };
 }
@@ -143,12 +143,22 @@ const PADS: Record<string, () => Pad> = { snes, nes, megadrive, mastersystem };
 /** Whether `family`, a console's id, has a pad drawn here. */
 export const hasPad = (family: string): boolean => family in PADS;
 
-/** Where a button's name goes: beside a round button, under a pill or a rectangle, above a shoulder; none on the d-pad's arms. */
-function nameAt(shape: Shape, button: Button): { x: number; y: number; anchor: 'start' | 'middle' } | undefined {
+/**
+ * Where a button's name goes: below and right of a big round button, over a small one, under a pill
+ * or a rectangle, beside a shoulder on its outer side; none on the d-pad's arms.
+ */
+function nameAt(shape: Shape, button: Button): { x: number; y: number; anchor: 'start' | 'middle' | 'end' } | undefined {
   if (['UP', 'DOWN', 'LEFT', 'RIGHT'].includes(button)) return undefined;
-  if (shape.kind === 'round') return { x: shape.x + shape.r + 3, y: shape.y + shape.r + 2, anchor: 'start' };
-  if (shape.kind === 'pill') return { x: shape.x, y: shape.y + 18, anchor: 'middle' };
-  return { x: shape.x + shape.w / 2, y: shape.y < 30 ? shape.y - 2 : shape.y + shape.h + 9, anchor: 'middle' };
+  if (shape.kind === 'round') {
+    return shape.r > 12 ? { x: shape.x + shape.r + 2, y: shape.y + shape.r + 1, anchor: 'start' } : { x: shape.x, y: shape.y - shape.r - 3, anchor: 'middle' };
+  }
+  if (shape.kind === 'pill') return { x: shape.x, y: shape.y + 21, anchor: 'middle' };
+  if (shape.y < 10) {
+    return shape.x < VIEW.width / 2
+      ? { x: shape.x - 4, y: shape.y + shape.h / 2 + 3, anchor: 'end' }
+      : { x: shape.x + shape.w + 4, y: shape.y + shape.h / 2 + 3, anchor: 'start' };
+  }
+  return { x: shape.x + shape.w / 2, y: shape.y + shape.h + 11, anchor: 'middle' };
 }
 
 /** One button: its shape, the key on it, its name beside it; lit while it waits for its new key. */
@@ -157,7 +167,8 @@ function PadButton({ drawn, code, waiting, onPick }: { drawn: Drawn; code: strin
   const label = waiting ? '?' : keyLabel(code);
   const ring = waiting ? 'var(--mantine-primary-color-filled)' : 'transparent';
   const centre = shape.kind === 'rect' ? { x: shape.x + shape.w / 2, y: shape.y + shape.h / 2 } : { x: shape.x, y: shape.y };
-  const size = label.length > 2 ? 7 : label.length > 1 ? 9 : 11;
+  const small = shape.kind !== 'round' && Math.min(shape.w, shape.h) < 18;
+  const size = label.length > 2 ? 8 : label.length > 1 || small ? 10 : 13;
   const turn = shape.kind === 'pill' ? `rotate(${shape.angle} ${shape.x} ${shape.y})` : undefined;
   const at = nameAt(shape, button);
   return (
@@ -208,7 +219,15 @@ function PadButton({ drawn, code, waiting, onPick }: { drawn: Drawn; code: strin
         {label}
       </text>
       {at && (
-        <text x={at.x} y={at.y} textAnchor={at.anchor} fontSize={7} fontWeight={600} fill='#8a8a96' style={{ pointerEvents: 'none', letterSpacing: 0.4 }}>
+        <text
+          x={at.x}
+          y={at.y}
+          textAnchor={at.anchor}
+          fontSize={9}
+          fontWeight={700}
+          fill='#c4c4d0'
+          style={{ pointerEvents: 'none', letterSpacing: 0.4, paintOrder: 'stroke', stroke: 'rgba(0,0,0,0.55)', strokeWidth: 2.5 }}
+        >
           {name.toUpperCase()}
         </text>
       )}
@@ -270,8 +289,8 @@ export function KeyPad({ family }: { family: string }) {
         ))}
       </svg>
       <Group gap={8} wrap='nowrap' justify='center' style={{ minHeight: 18 }}>
-        <Text size='xs' c={waiting ? 'white' : 'gray.4'} fw={waiting ? 600 : undefined} ta='center' data-retro-pad-hint>
-          {waiting ? `Press the key for ${waiting.name}. Escape keeps ${keyName(keys[waiting.button])}.` : 'Click a button to change its key. F2 saves, F4 goes back.'}
+        <Text size='xs' c={waiting ? 'white' : 'gray.3'} fw={waiting ? 600 : undefined} style={{ whiteSpace: 'nowrap' }} data-retro-pad-hint>
+          {waiting ? `Press the key for ${waiting.name}. Escape keeps ${keyName(keys[waiting.button])}.` : 'Click a button to change its key · F2 saves · F4 loads'}
         </Text>
         {changed && !waiting && (
           <UnstyledButton onClick={() => resetKeys().catch(failed('The keys were not reset'))} data-retro-pad-reset>

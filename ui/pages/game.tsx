@@ -12,6 +12,9 @@ export { gamePageHandle as handle } from '@games/page';
 /** The narrowest header the pad is drawn in, beside the title on its left and the buttons on its right. */
 const MIN_HEADER = 1000;
 
+/** The widest the pad is drawn. */
+const PAD_MAX = 360;
+
 /**
  * `/games/retro/:game`: a console's game, on the Games page's page for a game, with the console's
  * pad in the middle of its header where a keyboard plays: the player's keys on its buttons, to
@@ -35,10 +38,14 @@ export default function Game() {
             left: '50%',
             top: '50%',
             transform: 'translate(-50%, -50%)',
-            width: 'clamp(220px, 24%, 300px)',
+            width: `clamp(260px, 28%, ${PAD_MAX}px)`,
             zIndex: 2,
           }}
         >
+          {/* The title and the lines under it keep to the header's left half, clear of the pad. */}
+          <style>
+            {`header.mrx-entity-header:has([data-retro-pad]) .mrx-entity-header-copy > :not(.mrx-entity-header-controls) { max-width: calc(50% - ${PAD_MAX / 2 + 24}px); }`}
+          </style>
           <KeyPad family={family} />
         </div>,
         header,
