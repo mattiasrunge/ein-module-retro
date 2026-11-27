@@ -1,0 +1,13 @@
+# Game data: cartridges, saves and the like live in EiN's tree, never in the repository.
+*.nes
+*.sfc
+*.smc
+*.md
+!README.md
+*.gen
+*.smd
+*.sms
+*.bin
+*.zip
+*.srm
+*.state

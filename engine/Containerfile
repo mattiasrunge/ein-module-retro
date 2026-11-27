@@ -1,0 +1,46 @@
+# Builds the module's libretro cores to WebAssembly, each linked with the module's frontend
+# (frontend.c): assets/<core>.js and assets/<core>.wasm, single-threaded, with no SDL and no
+# RetroArch.
+#
+#   docker buildx build --file engine/Containerfile --output type=local,dest=assets engine
+#
+# The local exporter writes the files on the host, so no bind mount needs to be writable.
+# Run from the repository's root directory; scripts/build-engine.sh does exactly this.
+
+# emsdk 6.0.13, the multi-platform index (linux/amd64 and linux/arm64).
+FROM docker.io/emscripten/emsdk:6.0.13@sha256:fb7864e398acfda863dfcea78b8bc8adad359fa60c6a0bbeb845931de64aa68a AS build
+
+COPY archive.sh /usr/local/bin/archive-core
+
+# Each core pinned, built as its Makefile builds it for a frontend that loads it, with its own
+# libretro-common (STATIC_LINKING=0), and archived instead of linked (archive.sh).
+# FCEUmm: the NES and the Famicom. GPL-2.0-or-later.
+ARG FCEUMM_COMMIT=fb919fb6fa881aaa6279b765d480220579e5c606
+# Snes9x: the Super NES. Snes9x's licence, free for non-commercial use.
+ARG SNES9X_COMMIT=204ea1c0b851f960cbf223075eb1c25641cb483c
+# Genesis Plus GX: the Mega Drive, the Master System, the Game Gear and the SG-1000. Its licence,
+# free for non-commercial use.
+ARG GPGX_COMMIT=51348f65738b0c75f4b8b4488fbc67645e3769af
+RUN fetch() { git init -q "$1" && git -C "$1" fetch -q --depth 1 "https://github.com/libretro/$2.git" "$3" && git -C "$1" checkout -q FETCH_HEAD; } \
+  && fetch /fceumm libretro-fceumm ${FCEUMM_COMMIT} \
+  && fetch /snes9x snes9x ${SNES9X_COMMIT} \
+  && fetch /gpgx Genesis-Plus-GX ${GPGX_COMMIT}
+
+ARG JOBS=4
+RUN mkdir -p /src/cores \
+  && emmake make -C /fceumm -f Makefile.libretro platform=emscripten STATIC_LINKING=0 LD=archive-core -j${JOBS} \
+  && cp /fceumm/fceumm_libretro_emscripten.bc /src/cores/fceumm.a \
+  && emmake make -C /snes9x/libretro platform=emscripten STATIC_LINKING=0 STATIC_LINKING_LINK=0 LD=archive-core -j${JOBS} \
+  && cp /snes9x/libretro/snes9x_libretro_emscripten.bc /src/cores/snes9x.a \
+  && emmake make -C /gpgx -f Makefile.libretro platform=emscripten STATIC_LINKING=0 LD=archive-core -j${JOBS} \
+  && cp /gpgx/genesis_plus_gx_libretro_emscripten.bc /src/cores/genesis_plus_gx.a \
+  && cp /fceumm/src/drivers/libretro/libretro-common/include/libretro.h /src/
+
+WORKDIR /src
+COPY frontend.c build.sh ./
+RUN mkdir -p /out \
+  && sh build.sh /out \
+  && echo "FCEUmm ${FCEUMM_COMMIT}, Snes9x ${SNES9X_COMMIT}, Genesis Plus GX ${GPGX_COMMIT}, each with frontend.c, emsdk 6.0.13" > /out/cores-build.txt
+
+FROM scratch
+COPY --from=build /out/ /

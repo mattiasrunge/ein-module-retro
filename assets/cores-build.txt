@@ -1,0 +1,1 @@
+FCEUmm fb919fb6fa881aaa6279b765d480220579e5c606, Snes9x 204ea1c0b851f960cbf223075eb1c25641cb483c, Genesis Plus GX 51348f65738b0c75f4b8b4488fbc67645e3769af, each with frontend.c, emsdk 6.0.13

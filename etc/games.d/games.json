@@ -1,0 +1,16 @@
+{
+  "title": "Console games",
+  "icon": "/usr/modules/retro/assets/icon.svg",
+  "route": "/games/retro",
+  "list": "retro-games",
+  "folder": "/groups/users/retro",
+  "drops": [
+    { "place": "module", "label": "a console's folder of games", "name": "^(nes|famicom|fds|snes|sfc|superfamicom|megadrive|genesis|mastersystem)$" },
+    { "place": "module", "label": "a NES game", "name": "\\.(nes|fds|unf|unif)$" },
+    { "place": "module", "label": "a Super NES game", "name": "\\.(sfc|smc|fig|swc)$" },
+    { "place": "module", "label": "a Mega Drive game", "name": "\\.(md|gen|smd)$" },
+    { "place": "module", "label": "a Mega Drive game", "name": "\\.bin$", "magic": [{ "at": 256, "text": "SEGA" }] },
+    { "place": "module", "label": "a Master System game", "name": "\\.sms$" },
+    { "place": "module", "label": "a zipped console game", "name": "\\.zip$", "magic": [{ "at": 0, "hex": "504b0304" }] }
+  ]
+}

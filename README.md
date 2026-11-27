@@ -1,0 +1,137 @@
+# retro
+
+A module for [EiN](https://einhq.eu) that plays console games in the browser:
+the NES, the Super NES, the Mega Drive and the Master System. Its games are on
+EiN's **Games** page, which the games module gives: the module brings the
+emulators, and the games module the page each game is played on, the saves and
+the sound.
+
+The emulators are [libretro](https://www.libretro.com) cores, the same ones
+RetroPie and RetroArch run, built to WebAssembly with Emscripten:
+
+| Console                     | Core                                                              |
+| --------------------------- | ----------------------------------------------------------------- |
+| NES and Famicom             | [FCEUmm](https://github.com/libretro/libretro-fceumm)             |
+| Super NES                   | [Snes9x](https://github.com/libretro/snes9x)                      |
+| Mega Drive, Master System   | [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX)    |
+
+There is no RetroArch and no SDL: each core is linked with the module's own
+small frontend (`engine/frontend.c`), which runs one frame at a time when the
+page asks for it and hands back the picture, the sound and the battery-backed
+memory. The adapter (`ui/adapter.ts`) loads a core at runtime from the module's
+`assets/` directory and hands it to the games module's page.
+
+It is not one of EiN's own modules and has nothing to do with a family's
+archive.
+
+## Install
+
+It needs EiN's games module (`games`, 0.1 or later). As an administrator, open
+**Settings → Modules**, choose **Install**, and give
+`https://github.com/mattiasrunge/ein-module-retro` under **From a repository**.
+
+## Games
+
+The module comes with no games. They go in `/groups/users/retro`, laid out as
+RetroPie lays out its `roms` folder: a folder for each console, with the
+console's games in it, a file each, zipped or not.
+
+    /groups/users/retro/
+      nes/            .nes .fds .unf .unif .zip
+      snes/           .sfc .smc .fig .swc .zip
+      megadrive/      .md .gen .smd .bin .zip   (genesis/ too)
+      mastersystem/   .sms .zip
+
+Copying a RetroPie's `~/RetroPie/roms/nes` and the like across as they are is
+enough. A game's file put in `/groups/users/retro` itself is found by its
+extension, a `.bin` by its Mega Drive header, and a ZIP archive by the game in
+it. Files and folders dropped on the Games page go into `/groups/users/retro`.
+
+A game's card says the console, the year, the file's tags (`USA`, `Rev 1`) and
+its size. Its title, year, description and picture come from the console's
+`gamelist.xml` when there is one, as RetroPie's scraper or Skraper writes it:
+put it in the console's folder. A picture `gamelist.xml` names relative to the
+folder (`./media/images/…`, Skraper's) is used as it is; one it names elsewhere
+(RetroPie's scraper writes `~/.emulationstation/downloaded_images/<console>/…`)
+is looked for by its name in the console's `images` folder, so copy
+`downloaded_images/<console>` there as `images`. Without `gamelist.xml` a game
+is called by its file's name, without its tags, and its picture is
+`images/<file>-image.jpg` or `images/<file>.png` when there is one.
+
+## Play
+
+Each game's card on the Games page opens its page, `/games/retro/<game>`, and
+**Play** starts it. The game runs at its console's speed whatever the screen's
+rate, drawn for a 4:3 television, with its sound.
+
+The keys are RetroArch's: the arrows are the pad, X and Z its A and B, S and A
+its X and Y, Q and W its shoulder buttons, Enter Start and right Shift Select.
+On the Mega Drive Z, X and A are its B, C and A. A gamepad plays too, the
+browser's first for the first player and its second for the second, its buttons
+where the Super NES pad has them.
+
+What a player keeps of a game is in their home, `~/.retro/<game>/`, named after
+the game's file as RetroArch names it:
+
+- `<file>.srm`, the cartridge's battery-backed memory, which games with a save
+  write to: kept as the game changes it, and put back when the game starts. A
+  RetroPie's `.srm` copied there carries on where it was.
+- `<file>.state`, the whole console saved where it is with **F2**, which **F4**
+  goes back to.
+
+## Files
+
+| Path                                 | What it is                                                                                     |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `mod.json`                           | The module's manifest: its route, its exports and that it needs the games module.              |
+| `etc/games.d/games.json`             | The games module's drop-in: how the games are listed, where they are, which dropped files are. |
+| `bin/retro-games`                    | Lists the games (`--json` for the Games page).                                                 |
+| `lib/systems.ts`                     | The consoles: their cores, folders and extensions.                                             |
+| `lib/catalog.ts`                     | Finds the games in the games folder.                                                           |
+| `lib/gamelist.ts`                    | Reads EmulationStation's `gamelist.xml`.                                                       |
+| `lib/zip.ts`                         | Reads a ZIP archive's names, and one file out of it.                                           |
+| `ui/adapter.ts`                      | The games module's adapter: the keys, F2 and F4, and what is kept.                             |
+| `ui/retro/engine.ts`                 | Loads a core and a game, runs its frames on time, resamples its sound, keeps its saves.        |
+| `ui/retro/input.ts`                  | The keyboard's and the gamepads' buttons, as libretro's joypad's.                              |
+| `ui/pages/game.tsx`                  | The route `/games/retro/:game`, the games module's page with this module's adapter.            |
+| `assets/<core>.js`, `.wasm`          | The built cores, committed, since a module is installed as its repository stands. `assets/cores-build.txt` says what built them. |
+| `engine/`                            | The frontend and the build: `Containerfile`, `build.sh`, `archive.sh`.                         |
+| `scripts/build-engine.sh`            | Rebuilds the cores in `assets/`.                                                               |
+| `deno.jsonc`                         | Generated from `mod.json` by core's `deno task sync:modules`, for type-checking in a core checkout. |
+
+## Building the cores
+
+Needs only docker with buildx, or podman; nothing is installed on the host.
+
+    scripts/build-engine.sh
+
+It builds `engine/Containerfile` and exports the result into `assets/` with the
+local exporter. Each core is fetched at the commit the Containerfile pins, built
+by its own Makefile for Emscripten with its own libretro-common, and linked with
+`engine/frontend.c`.
+
+## Developing
+
+Mount the checkout read-only in EiN's container as `/modules-dev/retro` and set
+`DEV_MODULES_PATH=/modules-dev`; EiN sets the module up when it starts, and it
+runs instead of an installed one. The folder must be called `retro`, the
+module's name. The games module has to be there too. After a change under
+`ui/`, run `ui-build retro` in EiN's terminal and reload the browser; after a
+change to `mod.json`, `mod setup retro`.
+
+## Licence
+
+This module's own code is MIT: see `LICENSE`. The cores in `assets/` are each
+under their own licence, in the source the build fetches:
+
+- FCEUmm: GPL-2.0-or-later, so `assets/fceumm.wasm`, which links the frontend
+  with it, is too.
+- Snes9x: the Snes9x licence, which allows its use and its distribution only
+  free of charge.
+- Genesis Plus GX: its own licence, which allows its use and its distribution
+  only free of charge.
+
+`assets/<core>.js` is Emscripten's runtime, under the MIT licence. The module
+ships no games: the games are their makers' and their owners', and a player
+plays the copies they own. NES and Super NES are trademarks of Nintendo, Mega
+Drive and Master System of Sega.

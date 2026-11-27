@@ -1,0 +1,27 @@
+#!ts
+/** retro-games — the console games in the games folder, as the Games page and a game's page list them. */
+import type { CmdReturn, Command } from '@ein/client';
+import type { GameEntry } from '@games/api';
+import type { Game } from '@retro/api';
+import { findGames, GAMES } from '@retro/catalog';
+
+const retroGames = async (cmd: Command): CmdReturn => {
+  const games = await findGames(cmd);
+  if (cmd.json) await cmd.writeJSON(games satisfies Game[] satisfies GameEntry[]);
+  else for (const game of games) await cmd.writeLn(`${game.id}  ${game.title}  ${game.detail}  ${game.path}`);
+  return 0;
+};
+
+retroGames.spec = {
+  name: 'retro-games',
+  effect: 'read' as const,
+  description:
+    `List the console games in ${GAMES}: each file in a console's folder (nes, snes, megadrive, mastersystem, as RetroPie names them), zipped or not, and each game's file in ${GAMES} itself whose extension or header says the console`,
+  args: [],
+  flags: [],
+  examples: ['retro-games'],
+  returns:
+    "One entry per game: its id (the console and the file's name), title (from the console's gamelist.xml, else the file's name), state installed, path, detail, description and cover (from gamelist.xml or the console's images folder), family (the console), core, file, entry (the game's file in a ZIP archive, when known) and size in bytes.",
+};
+
+export default retroGames;
