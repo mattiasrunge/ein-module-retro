@@ -1,6 +1,6 @@
 import { Box, Group, Text, UnstyledButton } from '@mantine/core';
 import { notify } from '@ein/ui/signals';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useState } from 'react';
 import { bindKey, type Button, DEFAULT_KEYS, keyLabel, keyName, loadKeys, RESERVED, resetKeys, useKeys } from './keys.ts';
 
 /**
@@ -170,8 +170,8 @@ function nameAt({ shape, button, side }: Drawn): { x: number; y: number; anchor:
   return { x: shape.x + shape.w / 2, y: shape.y + shape.h + 11, anchor: 'middle' };
 }
 
-/** One button: its shape, the key on it, its name beside it; lit while it waits for its new key. */
-function PadButton({ drawn, code, waiting, onPick }: { drawn: Drawn; code: string; waiting: boolean; onPick(): void }) {
+/** One button: its shape, the key on it, its name beside it; lit while it waits for its new key. Without `onPick` it only shows its key. */
+function PadButton({ drawn, code, waiting, onPick }: { drawn: Drawn; code: string; waiting: boolean; onPick?(): void }) {
   const { shape, button, name } = drawn;
   const label = waiting ? '?' : keyLabel(code);
   const ring = waiting ? 'var(--mantine-primary-color-filled)' : 'transparent';
@@ -182,22 +182,23 @@ function PadButton({ drawn, code, waiting, onPick }: { drawn: Drawn; code: strin
   const size = label.length > 2 ? 8 : label.length > 1 ? 10 : small ? (glyph ? 13 : 10) : glyph ? 16 : 13;
   const turn = shape.kind === 'pill' ? `rotate(${shape.angle} ${shape.x} ${shape.y})` : undefined;
   const at = nameAt(drawn);
-  return (
-    <g
-      role='button'
-      tabIndex={0}
-      aria-label={`${name}: ${keyName(code)}. Click to change.`}
-      data-retro-pad-button={button}
-      style={{ cursor: 'pointer', outline: 'none' }}
-      onClick={onPick}
-      onKeyDown={(event) => {
+  const picks = onPick
+    ? {
+      role: 'button',
+      tabIndex: 0,
+      style: { cursor: 'pointer', outline: 'none' },
+      onClick: onPick,
+      onKeyDown: (event: ReactKeyboardEvent<SVGGElement>) => {
         if (!waiting && (event.code === 'Enter' || event.code === 'Space')) {
           event.preventDefault();
           onPick();
         }
-      }}
-    >
-      <title>{`${name}: ${keyName(code)}, click to change`}</title>
+      },
+    }
+    : {};
+  return (
+    <g data-retro-pad-button={button} aria-label={`${name}: ${keyName(code)}`} {...picks}>
+      <title>{onPick ? `${name}: ${keyName(code)}, click to change` : `${name}: ${keyName(code)}`}</title>
       {shape.kind === 'round' && <circle className='retro-pad-shape' cx={shape.x} cy={shape.y} r={shape.r} fill={shape.fill} stroke={ring} strokeWidth={3} />}
       {shape.kind === 'pill' && (
         <rect
@@ -250,11 +251,12 @@ function PadButton({ drawn, code, waiting, onPick }: { drawn: Drawn; code: strin
 const failed = (what: string) => (error: unknown) => notify({ message: `${what}: ${error instanceof Error ? error.message : String(error)}`, color: 'red' });
 
 /**
- * The pad of the console `family`, the player's keys on it, and under it what a click does: the line
- * says which key a waiting button is to get, and Reset goes back to RetroArch's keys once any differ.
- * While a button waits the next key is its own, kept from the game and the page; Escape lets go.
+ * The pad of the console `family` with the player's keys on it. An `editable` one has under it what a
+ * click does: the line says which key a waiting button is to get, and Reset goes back to RetroArch's
+ * keys once any differ. While a button waits the next key is its own, kept from the game and the
+ * page; Escape lets go.
  */
-export function KeyPad({ family }: { family: string }) {
+export function KeyPad({ family, editable = false }: { family: string; editable?: boolean }) {
   const keys = useKeys();
   const [waiting, setWaiting] = useState<Drawn>();
   const pad = PADS[family]?.();
@@ -286,7 +288,9 @@ export function KeyPad({ family }: { family: string }) {
   const changed = (Object.keys(DEFAULT_KEYS) as Button[]).some((button) => keys[button] !== DEFAULT_KEYS[button]);
   return (
     <Box data-retro-pad style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-      <style>{'[data-retro-pad-button]:hover .retro-pad-shape, [data-retro-pad-button]:focus-visible .retro-pad-shape { filter: brightness(1.35); }'}</style>
+      <style>
+        {'[data-retro-pad-button][role=button]:hover .retro-pad-shape, [data-retro-pad-button][role=button]:focus-visible .retro-pad-shape { filter: brightness(1.35); }'}
+      </style>
       <svg viewBox={`0 0 ${VIEW.width} ${VIEW.height}`} width='100%' style={{ display: 'block', overflow: 'visible', filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.45))' }}>
         {pad.body}
         {pad.buttons.map((drawn) => (
@@ -295,26 +299,28 @@ export function KeyPad({ family }: { family: string }) {
             drawn={drawn}
             code={keys[drawn.button]}
             waiting={waiting?.button === drawn.button}
-            onPick={() => setWaiting(drawn)}
+            onPick={editable ? () => setWaiting(drawn) : undefined}
           />
         ))}
       </svg>
-      <Group gap={8} wrap='nowrap' justify='center' style={{ minHeight: 18 }}>
-        <Text
-          size='xs'
-          c={waiting ? 'white' : 'gray.3'}
-          fw={waiting ? 600 : undefined}
-          style={{ whiteSpace: 'nowrap', textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}
-          data-retro-pad-hint
-        >
-          {waiting ? `Press the key for ${waiting.name}. Escape keeps ${keyName(keys[waiting.button])}.` : 'Click a button to change its key · F2 saves · F4 loads'}
-        </Text>
-        {changed && !waiting && (
-          <UnstyledButton onClick={() => resetKeys().catch(failed('The keys were not reset'))} data-retro-pad-reset>
-            <Text size='xs' c='blue.3' td='underline'>Reset</Text>
-          </UnstyledButton>
-        )}
-      </Group>
+      {editable && (
+        <Group gap={8} wrap='nowrap' justify='center' style={{ minHeight: 18 }}>
+          <Text
+            size='xs'
+            c={waiting ? 'white' : 'gray.3'}
+            fw={waiting ? 600 : undefined}
+            style={{ whiteSpace: 'nowrap', textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}
+            data-retro-pad-hint
+          >
+            {waiting ? `Press the key for ${waiting.name}. Escape keeps ${keyName(keys[waiting.button])}.` : 'Click a button to change its key'}
+          </Text>
+          {changed && !waiting && (
+            <UnstyledButton onClick={() => resetKeys().catch(failed('The keys were not reset'))} data-retro-pad-reset>
+              <Text size='xs' c='blue.3' td='underline'>Reset</Text>
+            </UnstyledButton>
+          )}
+        </Group>
+      )}
     </Box>
   );
 }

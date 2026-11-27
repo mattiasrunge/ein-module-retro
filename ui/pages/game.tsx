@@ -14,13 +14,13 @@ export { gamePageHandle as handle } from '@games/page';
 const MIN_HEADER = 1000;
 
 /** The widest the pad's panel is drawn. */
-const PAD_MAX = 360;
+const PAD_MAX = 420;
 
 /**
  * `/games/retro/:game`: a console's game, on the Games page's page for a game, with the console's
- * pad where a keyboard plays: the player's keys on its buttons, to change there (`KeyPad`). It is
- * in the middle of the header, on a dark panel of its own, where the header is wide enough, and in
- * a dialog that Keys in the header's ⋮ menu opens.
+ * pad where a keyboard plays, with the player's keys on its buttons (`KeyPad`): to see in the middle
+ * of the header, on a dark panel of its own, where the header is wide enough, and to change in the
+ * dialog that Keys in the header's ⋮ menu opens.
  */
 export default function Game() {
   const { game = '' } = useParams();
@@ -43,9 +43,9 @@ export default function Game() {
             left: '50%',
             top: '50%',
             transform: 'translate(-50%, -50%)',
-            width: `clamp(280px, 28%, ${PAD_MAX}px)`,
+            width: `clamp(300px, 31%, ${PAD_MAX}px)`,
             zIndex: 2,
-            padding: '10px 16px 6px',
+            padding: '8px 14px',
             borderRadius: 12,
             background: 'rgba(12, 12, 16, 0.68)',
             backdropFilter: 'blur(6px)',
@@ -64,7 +64,7 @@ export default function Game() {
       {menu && createPortal(<MenuEntry slot={menu} onClick={() => setKeys(true)} />, menu.slot)}
       {padded && (
         <Dialog opened={keys} onClose={() => setKeys(false)} title='Keys' icon='keyboard' size='md'>
-          <KeyPad family={family} />
+          <KeyPad family={family} editable />
         </Dialog>
       )}
     </div>
