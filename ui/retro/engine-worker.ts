@@ -110,6 +110,9 @@ function loadState(): void {
   }
 }
 
+/** Whether the page wants the game fullscreen. */
+let fullscreen = false;
+
 const engine: Engine<RetroStart> = {
   async boot(given) {
     boot = given;
@@ -163,6 +166,12 @@ const engine: Engine<RetroStart> = {
   },
   input(data) {
     pads = data as Pads;
+  },
+  // The consoles have no fullscreen of their own: the page's wish (F11, its button) is kept here,
+  // where the games page reads it back from.
+  fullscreen: () => fullscreen,
+  setFullscreen(on) {
+    fullscreen = on;
   },
   keep: keepSram,
 };
