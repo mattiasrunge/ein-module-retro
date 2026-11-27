@@ -133,19 +133,25 @@ type Found = { system: System; folder: string; file: File; entry?: string };
 /** The pictures of a console's folder that a game without one in `gamelist.xml` is shown with: in `images`, by the game's file's name. */
 type Pictures = { folder: string; names: Set<string> };
 
+/** Where the module's own picture of the game `found` is: `images/<file>.png` in its folder, taken from the game by `retro-cover` or on its page. */
+const ownCover = (found: Found): string => `${found.folder}/images/${stemOf(found.file.name)}.png`;
+
 /**
- * The picture `listed` names, as a path in EiN's tree: one relative to the console's folder as it
- * is, one elsewhere (RetroPie's scraper writes `~/.emulationstation/downloaded_images/<console>/…`)
- * by its name in the folder's `images`; else the one in `images` named after the game's file, as
- * RetroPie's scraper names them (`<file>-image.jpg`) or Skraper does (`<file>.png`).
+ * The game's picture, as a path in EiN's tree: the module's own (`ownCover`), taken from the game
+ * itself, which wins as a player chose it or nothing else was there; else the one `listed` names,
+ * one relative to the console's folder as it is, one elsewhere (RetroPie's scraper writes
+ * `~/.emulationstation/downloaded_images/<console>/…`) by its name in the folder's `images`; else
+ * the one in `images` named after the game's file as RetroPie's scraper names them (`<file>-image.jpg`).
  */
 function coverOf(found: Found, listed: Listed | undefined, pictures: Pictures): string | undefined {
+  const stem = stemOf(found.file.name);
+  const named = (name: string) => pictures.names.has(name) ? `${pictures.folder}/${name}` : undefined;
+  const own = named(`${stem}.png`);
+  if (own) return own;
   const image = listed?.image;
   if (image?.startsWith('./')) return `${found.folder}/${image.slice(2)}`;
-  const named = (name: string) => pictures.names.has(name) ? `${pictures.folder}/${name}` : undefined;
   if (image) return named(image.split('/').at(-1)!);
-  const stem = stemOf(found.file.name);
-  for (const name of [`${stem}-image.jpg`, `${stem}-image.png`, `${stem}.png`, `${stem}.jpg`]) {
+  for (const name of [`${stem}-image.jpg`, `${stem}-image.png`, `${stem}.jpg`]) {
     const cover = named(name);
     if (cover) return cover;
   }
@@ -186,6 +192,7 @@ function gameOf(found: Found, listed: Listed | undefined, pictures: Pictures): G
     detail: [found.system.short, listed?.year, ...tagsOf(stem), sizeText(found.file.size)].filter((part) => part).join(' · '),
     ...(description ? { description } : {}),
     ...(cover ? { cover } : {}),
+    coverPath: ownCover(found),
     family: found.system.id,
     core: found.system.core,
     file: found.file.name,

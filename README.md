@@ -73,13 +73,14 @@ controls for 15 seconds of the game's own time (about a second's work) and keeps
 the most colourful frame it saw as `images/<file>.png`: a black screen or a
 publisher's logo, a colour or two on one ground, loses to the title screen. A
 picture someone puts there instead, or one `gamelist.xml` names, is used from
-then on. An administrator runs `retro-cover` for every game without a picture,
+then on. While a game runs, **Use this frame as cover** under ⋮ on its page
+makes the frame on the screen its picture instead, in the same place. An
+administrator runs `retro-cover` for every game without a picture,
 `retro-cover <file>` for one, and `retro-cover --again` to take again the
-pictures the module took.
+pictures the module took, which leaves alone those chosen on a game's page.
 
-The games folder is kept out of EiN's media work: `retro-cover` gives it an
-empty `processing` attribute, so its pictures are never taken for the family's
-photos, with their sizes, faces, text, captions and search.
+The games module keeps the games folder out of EiN's media work, so its
+pictures are never taken for the family's photos.
 
 ## Play
 

@@ -16,8 +16,10 @@ export type Game = {
   detail: string;
   /** What `gamelist.xml` says of it. */
   description?: string;
-  /** Its picture, a path in EiN's tree: the one `gamelist.xml` names, or one in the console's `images` folder by the file's name. */
+  /** Its picture, a path in EiN's tree: the module's own (`coverPath`) when there is one, else the one `gamelist.xml` names, or one in the console's `images` folder by the file's name. */
   cover?: string;
+  /** Where the module's own picture of it goes, `images/<file>.png` in its folder: `retro-cover` takes it from the game, and the game's page from the frame on the screen. */
+  coverPath: string;
   /** The console's id (`SYSTEMS`), the family a dropped file is offered to. */
   family: string;
   /** The core that plays it. */
