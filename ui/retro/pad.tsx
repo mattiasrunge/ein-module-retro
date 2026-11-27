@@ -10,8 +10,11 @@ import { bindKey, type Button, DEFAULT_KEYS, keyLabel, keyName, loadKeys, RESERV
  * the joypad's A and a Master System's 1 its B.
  */
 
-/** A button as a console's pad draws it: the joypad's button it is, its own name, and where it is in the drawing. */
-type Drawn = { button: Button; name: string; shape: Shape };
+/**
+ * A button as a console's pad draws it: the joypad's button it is, its own name, where it is in the
+ * drawing, and on which side of a round button its name goes, below and to the right unless `side`.
+ */
+type Drawn = { button: Button; name: string; shape: Shape; side?: 'above' | 'below' | 'left' | 'right' };
 
 /** A round button at `x`,`y`; a pill turned `angle` degrees; a rectangle, as shoulders and the d-pad's arms are; `fill` the button's colour, `ink` its label's. */
 type Shape =
@@ -42,7 +45,7 @@ function dpad(x: number, y: number, fill: string): { hub: ReactNode; arms: Drawn
 }
 
 const round = (x: number, y: number, r: number, fill: string, ink = '#fff'): Shape => ({ kind: 'round', x, y, r, fill, ink });
-const pill = (x: number, y: number, fill: string): Shape => ({ kind: 'pill', x, y, w: 34, h: 15, angle: -25, fill, ink: '#fff' });
+const pill = (x: number, y: number, fill: string): Shape => ({ kind: 'pill', x, y, w: 38, h: 17, angle: -25, fill, ink: '#fff' });
 const rect = (x: number, y: number, w: number, h: number, rx: number, fill: string): Shape => ({ kind: 'rect', x, y, w, h, rx, fill, ink: '#fff' });
 
 /** The Super NES's pad: the Super Famicom's four colours, the shoulders on its top. */
@@ -63,10 +66,10 @@ function snes(): Pad {
       ...arms,
       { button: 'SELECT', name: 'Select', shape: pill(141, 76, '#6c6d78') },
       { button: 'START', name: 'Start', shape: pill(180, 76, '#6c6d78') },
-      { button: 'X', name: 'X', shape: round(248, 44, 15, '#3f5fb5') },
-      { button: 'Y', name: 'Y', shape: round(222, 70, 15, '#2f8f4e') },
-      { button: 'A', name: 'A', shape: round(274, 70, 15, '#c8342e') },
-      { button: 'B', name: 'B', shape: round(248, 96, 15, '#e0b31f', '#222') },
+      { button: 'X', name: 'X', shape: round(248, 44, 15, '#3f5fb5'), side: 'above' },
+      { button: 'Y', name: 'Y', shape: round(222, 70, 15, '#2f8f4e'), side: 'left' },
+      { button: 'A', name: 'A', shape: round(274, 70, 15, '#c8342e'), side: 'right' },
+      { button: 'B', name: 'B', shape: round(248, 96, 15, '#e0b31f', '#222'), side: 'below' },
     ],
   };
 }
@@ -87,8 +90,8 @@ function nes(): Pad {
       ...arms,
       { button: 'SELECT', name: 'Select', shape: rect(126, 72, 32, 14, 6, '#5c5c62') },
       { button: 'START', name: 'Start', shape: rect(164, 72, 32, 14, 6, '#5c5c62') },
-      { button: 'B', name: 'B', shape: round(226, 70, 17, '#c8342e') },
-      { button: 'A', name: 'A', shape: round(266, 70, 17, '#c8342e') },
+      { button: 'B', name: 'B', shape: round(226, 70, 17, '#c8342e'), side: 'below' },
+      { button: 'A', name: 'A', shape: round(266, 70, 17, '#c8342e'), side: 'below' },
     ],
   };
 }
@@ -111,9 +114,9 @@ function megadrive(): Pad {
       { button: 'L', name: 'X', shape: round(208, 56, 11, '#3a3a40') },
       { button: 'X', name: 'Y', shape: round(236, 49, 11, '#3a3a40') },
       { button: 'R', name: 'Z', shape: round(264, 42, 11, '#3a3a40') },
-      { button: 'Y', name: 'A', shape: round(204, 90, 15, '#34343b') },
-      { button: 'B', name: 'B', shape: round(236, 82, 15, '#34343b') },
-      { button: 'A', name: 'C', shape: round(268, 74, 15, '#34343b') },
+      { button: 'Y', name: 'A', shape: round(204, 90, 15, '#34343b'), side: 'below' },
+      { button: 'B', name: 'B', shape: round(236, 82, 15, '#34343b'), side: 'below' },
+      { button: 'A', name: 'C', shape: round(268, 74, 15, '#34343b'), side: 'below' },
     ],
   };
 }
@@ -132,8 +135,8 @@ function mastersystem(): Pad {
     buttons: [
       ...arms,
       { button: 'START', name: 'Pause', shape: rect(142, 74, 36, 15, 3, '#3a3a40') },
-      { button: 'B', name: '1', shape: round(226, 66, 17, '#2a2a2e') },
-      { button: 'A', name: '2', shape: round(268, 66, 17, '#2a2a2e') },
+      { button: 'B', name: '1', shape: round(226, 66, 17, '#2a2a2e'), side: 'below' },
+      { button: 'A', name: '2', shape: round(268, 66, 17, '#2a2a2e'), side: 'below' },
     ],
   };
 }
@@ -144,15 +147,21 @@ const PADS: Record<string, () => Pad> = { snes, nes, megadrive, mastersystem };
 export const hasPad = (family: string): boolean => family in PADS;
 
 /**
- * Where a button's name goes: below and right of a big round button, over a small one, under a pill
- * or a rectangle, beside a shoulder on its outer side; none on the d-pad's arms.
+ * Where a button's name goes: on the `side` of a round button it is drawn on, else below and right
+ * of a big one and over a small one; under a pill or a rectangle, beside a shoulder on its outer
+ * side; none on the d-pad's arms.
  */
-function nameAt(shape: Shape, button: Button): { x: number; y: number; anchor: 'start' | 'middle' | 'end' } | undefined {
+function nameAt({ shape, button, side }: Drawn): { x: number; y: number; anchor: 'start' | 'middle' | 'end' } | undefined {
   if (['UP', 'DOWN', 'LEFT', 'RIGHT'].includes(button)) return undefined;
   if (shape.kind === 'round') {
-    return shape.r > 12 ? { x: shape.x + shape.r + 2, y: shape.y + shape.r + 1, anchor: 'start' } : { x: shape.x, y: shape.y - shape.r - 3, anchor: 'middle' };
+    const { x, y, r } = shape;
+    if (side === 'above' || (!side && r <= 12)) return { x, y: y - r - 3, anchor: 'middle' };
+    if (side === 'below') return { x, y: y + r + 10, anchor: 'middle' };
+    if (side === 'left') return { x: x - r - 3, y: y + 3, anchor: 'end' };
+    if (side === 'right') return { x: x + r + 3, y: y + 3, anchor: 'start' };
+    return { x: x + r + 2, y: y + r + 1, anchor: 'start' };
   }
-  if (shape.kind === 'pill') return { x: shape.x, y: shape.y + 21, anchor: 'middle' };
+  if (shape.kind === 'pill') return { x: shape.x, y: shape.y + 22, anchor: 'middle' };
   if (shape.y < 10) {
     return shape.x < VIEW.width / 2
       ? { x: shape.x - 4, y: shape.y + shape.h / 2 + 3, anchor: 'end' }
@@ -168,9 +177,11 @@ function PadButton({ drawn, code, waiting, onPick }: { drawn: Drawn; code: strin
   const ring = waiting ? 'var(--mantine-primary-color-filled)' : 'transparent';
   const centre = shape.kind === 'rect' ? { x: shape.x + shape.w / 2, y: shape.y + shape.h / 2 } : { x: shape.x, y: shape.y };
   const small = shape.kind !== 'round' && Math.min(shape.w, shape.h) < 18;
-  const size = label.length > 2 ? 8 : label.length > 1 || small ? 10 : 13;
+  // Arrows and symbols draw smaller than letters at a size, so they get a little more.
+  const glyph = /^[^\p{L}\p{N}]$/u.test(label);
+  const size = label.length > 2 ? 8 : label.length > 1 ? 10 : small ? (glyph ? 13 : 10) : glyph ? 16 : 13;
   const turn = shape.kind === 'pill' ? `rotate(${shape.angle} ${shape.x} ${shape.y})` : undefined;
-  const at = nameAt(shape, button);
+  const at = nameAt(drawn);
   return (
     <g
       role='button'
@@ -289,7 +300,13 @@ export function KeyPad({ family }: { family: string }) {
         ))}
       </svg>
       <Group gap={8} wrap='nowrap' justify='center' style={{ minHeight: 18 }}>
-        <Text size='xs' c={waiting ? 'white' : 'gray.3'} fw={waiting ? 600 : undefined} style={{ whiteSpace: 'nowrap' }} data-retro-pad-hint>
+        <Text
+          size='xs'
+          c={waiting ? 'white' : 'gray.3'}
+          fw={waiting ? 600 : undefined}
+          style={{ whiteSpace: 'nowrap', textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}
+          data-retro-pad-hint
+        >
           {waiting ? `Press the key for ${waiting.name}. Escape keeps ${keyName(keys[waiting.button])}.` : 'Click a button to change its key · F2 saves · F4 loads'}
         </Text>
         {changed && !waiting && (
