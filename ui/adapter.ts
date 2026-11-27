@@ -12,8 +12,8 @@ export const adapter: GameAdapter<Game> = {
   title: 'Console games',
   list: () => execCommand<Game[]>('retro-games'),
   start: startRetro,
-  // The pad's keys are on the pad drawn in the header (`KeyPad`), where a keyboard plays.
-  help: 'F2 saves the game where it is, F4 goes back there. A gamepad plays too.',
+  // The pad's keys and F2 and F4 are on the panel drawn in the header (`KeyPad`, `Shortcuts`) and in its Keys dialog, where a keyboard plays.
+  help: 'A gamepad plays too.',
   kept: { pattern: KEPT, depth: 0 },
   // The consoles drew for a 4:3 television, whatever their pixels.
   frame: { width: 640, height: 480 },

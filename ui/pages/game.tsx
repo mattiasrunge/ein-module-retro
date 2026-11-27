@@ -1,4 +1,5 @@
 import { Dialog, TablerIcon } from '@ein/ui/components';
+import { Group, Stack } from '@mantine/core';
 import { usePhone } from '@ein/ui/hooks';
 import { GamePage } from '@games/page';
 import { type RefObject, useEffect, useRef, useState } from 'react';
@@ -7,20 +8,22 @@ import { useParams } from 'react-router-dom';
 import { SYSTEMS } from '../../lib/systems.ts';
 import { adapter } from '../adapter.ts';
 import { hasPad, KeyPad } from '../retro/pad.tsx';
+import { type Fullscreen, Shortcuts } from '../retro/shortcuts.tsx';
 
 export { gamePageHandle as handle } from '@games/page';
 
 /** The narrowest header the pad is drawn in, beside the title on its left and the buttons on its right. */
-const MIN_HEADER = 1000;
+const MIN_HEADER = 1100;
 
-/** The widest the pad's panel is drawn. */
-const PAD_MAX = 420;
+/** The widest the pad's panel is drawn, the shortcuts beside it included. */
+const PANEL_MAX = 560;
 
 /**
  * `/games/retro/:game`: a console's game, on the Games page's page for a game, with the console's
  * pad where a keyboard plays, with the player's keys on its buttons (`KeyPad`): to see in the middle
- * of the header, on a dark panel of its own, where the header is wide enough, and to change in the
- * dialog that Keys in the header's ⋮ menu opens.
+ * of the header, on a dark panel of its own with the page's other keys beside it (`Shortcuts`),
+ * where the header is wide enough, and to change in the dialog that Keys in the header's ⋮ menu
+ * opens. The panel's F11 row is the page's fullscreen button, which the header then leaves out.
  */
 export default function Game() {
   const { game = '' } = useParams();
@@ -33,6 +36,7 @@ export default function Game() {
   const padded = !!family && hasPad(family) && !phone && keyboard;
   const menu = useMenuSlot(page, padded);
   const [keys, setKeys] = useState(false);
+  const fullscreen = useFullscreen(page);
   return (
     <div ref={page} style={{ display: 'contents' }}>
       <GamePage adapter={adapter} />
@@ -43,7 +47,10 @@ export default function Game() {
             left: '50%',
             top: '50%',
             transform: 'translate(-50%, -50%)',
-            width: `clamp(300px, 31%, ${PAD_MAX}px)`,
+            width: `clamp(440px, 41%, ${PANEL_MAX}px)`,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
             zIndex: 2,
             padding: '8px 14px',
             borderRadius: 12,
@@ -53,18 +60,28 @@ export default function Game() {
             boxShadow: '0 6px 18px rgba(0, 0, 0, 0.35)',
           }}
         >
-          {/* The title and the lines under it keep to the header's left half, clear of the pad. */}
+          {/* The title and the lines under it keep to the header's left half, clear of the panel; its F11 row is the fullscreen button. */}
           <style>
-            {`header.mrx-entity-header:has([data-retro-pad]) .mrx-entity-header-copy > :not(.mrx-entity-header-controls) { max-width: calc(50% - ${PAD_MAX / 2 + 24}px); }`}
+            {`header.mrx-entity-header:has([data-retro-pad]) .mrx-entity-header-copy > :not(.mrx-entity-header-controls) { max-width: calc(50% - ${PANEL_MAX / 2 + 24}px); }
+header.mrx-entity-header:has([data-retro-pad]) [data-game-fullscreen] { display: none; }`}
           </style>
-          <KeyPad family={family} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <KeyPad family={family} />
+          </div>
+          <div style={{ alignSelf: 'stretch', width: 1, margin: '4px 0', background: 'rgba(255, 255, 255, 0.16)' }} />
+          <Shortcuts fullscreen={fullscreen} />
         </div>,
         header,
       )}
       {menu && createPortal(<MenuEntry slot={menu} onClick={() => setKeys(true)} />, menu.slot)}
       {padded && (
         <Dialog opened={keys} onClose={() => setKeys(false)} title='Keys' icon='keyboard' size='md'>
-          <KeyPad family={family} editable />
+          <Stack gap='md'>
+            <KeyPad family={family} editable />
+            <Group justify='center'>
+              <Shortcuts />
+            </Group>
+          </Stack>
         </Dialog>
       )}
     </div>
@@ -144,6 +161,22 @@ function MenuEntry({ slot, onClick }: { slot: MenuSlot; onClick(): void }) {
       <div className={label?.className}>Keys</div>
     </button>
   );
+}
+
+/**
+ * The games page's fullscreen button under `page`, as the panel's F11 row: whether it can be pressed
+ * now (only while the game runs), and a press of it.
+ */
+function useFullscreen(page: RefObject<HTMLDivElement | null>): Fullscreen {
+  const [disabled, setDisabled] = useState(true);
+  useEffect(() => {
+    const check = () => setDisabled(page.current?.querySelector<HTMLButtonElement>('[data-game-fullscreen]')?.disabled ?? true);
+    check();
+    const observer = new MutationObserver(check);
+    if (page.current) observer.observe(page.current, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+    return () => observer.disconnect();
+  }, [page]);
+  return { disabled, toggle: () => page.current?.querySelector<HTMLButtonElement>('[data-game-fullscreen]')?.click() };
 }
 
 /** The width of `element`, as it changes. */
