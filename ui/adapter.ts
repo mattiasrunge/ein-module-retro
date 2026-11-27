@@ -2,6 +2,7 @@ import { execCommand } from '@ein/ui/signals';
 import type { GameAdapter } from '@games/adapter';
 import type { Game } from '../lib/api.ts';
 import { startRetro } from './retro/engine.ts';
+import { hasPad, KeyPad } from './retro/pad.tsx';
 
 /** The files a player keeps of a game, in their saves folder of it: the cartridge's battery-backed memory (`.srm`) and the machine saved (`.state`). */
 const KEPT = /\.(srm|state)$/;
@@ -12,8 +13,16 @@ export const adapter: GameAdapter<Game> = {
   title: 'Console games',
   list: () => execCommand<Game[]>('retro-games'),
   start: startRetro,
-  help:
-    'The arrows are the pad, X and Z its A and B, S and A its X and Y, Q and W its shoulders, Enter Start, right Shift Select. F2 saves the game where it is, F4 goes back there. A gamepad plays too.',
+  // The keys are the console's pad's (`KeyPad`) and F2 and F4, which the games page shows where a keyboard plays.
+  help: 'A gamepad plays too.',
+  keys: {
+    Pad: KeyPad,
+    has: (game) => hasPad(game.family),
+    shortcuts: [
+      { key: 'F2', icon: 'device-floppy', label: 'Save state' },
+      { key: 'F4', icon: 'history', label: 'Load state' },
+    ],
+  },
   kept: { pattern: KEPT, depth: 0 },
   // The consoles drew for a 4:3 television, whatever their pixels.
   frame: { width: 640, height: 480 },

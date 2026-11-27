@@ -93,9 +93,16 @@ drawn for a 4:3 television. Its sound, played at the console's own rate, is
 resampled to the page's, a little faster or slower to keep a few frames' worth
 waiting, so it keeps in step with the game without gaps.
 
-The keys are RetroArch's: the arrows are the pad, X and Z its A and B, S and A
-its X and Y, Q and W its shoulder buttons, Enter Start and right Shift Select.
-On the Mega Drive Z, X and A are its B, C and A. A gamepad plays too, the
+Where a keyboard plays, the game's page shows the console's pad in the middle of
+its header with the player's key on each button, beside **F2**, **F4** and
+**F11** for fullscreen. **Keys** under the header's **⋮** opens the pad in a
+dialog: a click on a button and then a key gives the button that key, a button
+that had the key takes the old one, and **Reset** goes back to RetroArch's keys
+(the arrows are the pad, X and Z its A and B, S and A its X and Y, Q and W its
+shoulder buttons, Enter Start and right Shift Select). The keys are the
+player's, in `~/.retro/keys.json`, for every game. Each pad has its console's
+buttons by their own names: on the Mega Drive, A, B and C are the joypad's Y, B
+and A. A gamepad plays too, the
 browser's first for the first player and its second for the second, its buttons
 where the Super NES pad has them. The page reads the gamepads at each animation
 frame, since a worker cannot, and posts their buttons to the worker when they
@@ -108,7 +115,7 @@ the game's file as RetroArch names it:
   write to: kept as the game changes it, and put back when the game starts. A
   RetroPie's `.srm` copied there carries on where it was.
 - `<file>.state`, the whole console saved where it is with **F2**, which **F4**
-  goes back to.
+  goes back to, each saying so: one for each game, which F2 replaces.
 
 ## Files
 
@@ -124,7 +131,9 @@ the game's file as RetroArch names it:
 | `lib/zip.ts`                                 | Reads a ZIP archive's names, and one file out of it.                                                                             |
 | `lib/rom.ts`                                 | A game's own file out of its file, zipped or not.                                                                                |
 | `lib/covers.ts`, `lib/capture-worker.ts`     | Runs a game in a worker of its own and keeps its most colourful frame as its picture.                                            |
-| `ui/adapter.ts`                              | The games module's adapter: the keys, F2 and F4, and what is kept.                                                               |
+| `ui/adapter.ts`                              | The games module's adapter: the pad, F2 and F4, and what is kept.                                                                |
+| `ui/retro/pad.tsx`                           | Each console's pad drawn with the player's keys, to look at in the header and to change in the Keys dialog.                      |
+| `ui/retro/keys.ts`                           | The player's keys: RetroArch's, else theirs from `~/.retro/keys.json`.                                                           |
 | `ui/retro/engine.ts`                         | Starts a game in the engine worker: its file, out of its archive, and the player's saves.                                        |
 | `ui/retro/engine-worker.ts`                  | The engine worker: loads the core and the game, runs its frames on time, keeps its saves.                                        |
 | `ui/retro/sound.ts`                          | The core's sound in the worker, resampled to the page's rate and kept in step with the game.                                     |
