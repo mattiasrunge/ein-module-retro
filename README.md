@@ -52,6 +52,8 @@ Copying a RetroPie's `~/RetroPie/roms/nes` and the like across as they are is
 enough. A game's file put in `/groups/users/retro` itself is found by its
 extension, a `.bin` by its Mega Drive header, and a ZIP archive by the game in
 it. Files and folders dropped on the Games page go into `/groups/users/retro`.
+The Games page's **?** (**How to add games**) shows the same by example
+(`etc/games.d/help.md`).
 
 A game's card says the console, the year, the file's tags and its size, with
 GoodTools' country codes by the countries' names (`(JU)` is Japan, USA, `(W)`
@@ -123,6 +125,7 @@ the game's file as RetroArch names it:
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `mod.json`                                   | The module's manifest: its route, its worker, its exports and that it needs the games module.                                    |
 | `etc/games.d/games.json`                     | The games module's drop-in: how the games are listed, where they are, which dropped files are.                                   |
+| `etc/games.d/help.md`                        | How to add games, by example, which the Games page's **?** shows.                                                                |
 | `bin/retro-games`                            | Lists the games (`--json` for the Games page).                                                                                   |
 | `bin/retro-cover`, `pipelines/retro-cover.yaml` | Takes a picture of a game from the game itself, as it is put in the games folder.                                             |
 | `lib/systems.ts`                             | The consoles: their cores, folders and extensions.                                                                               |

@@ -4,6 +4,7 @@
 *.smc
 *.md
 !README.md
+!etc/games.d/help.md
 *.gen
 *.smd
 *.sms
