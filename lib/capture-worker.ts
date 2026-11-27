@@ -1,6 +1,6 @@
 /**
- * A game's picture taken from the game itself, in a worker of EiN's process of its own: the
- * retro-covers service (`covers.ts`) makes the worker from this file's text and hands it the core's
+ * A game's picture taken from the game itself, in a worker of EiN's process of its own:
+ * `retro-cover` (`covers.ts`) makes the worker from this file's text and hands it the core's
  * glue as a URL it imports, the core's wasm and the game's file. The worker runs the game as fast
  * as it can, with nobody at the controls, for `seconds` of the game's own time, looks at a frame
  * every `EVERY` frames, and answers the most colourful one: a black screen and a publisher's logo,

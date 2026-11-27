@@ -54,13 +54,17 @@ const CODES: Record<string, string> = {
   UNK: 'Unknown country',
 };
 
-/** A tag as a person reads it: GoodTools' country codes by the countries' names (`JU` → `Japan, USA`), its revisions as `Rev 1`, the rest as it is. */
+/** A tag as a person reads it: GoodTools' country codes by the countries' names (`JU` → `Japan, USA`), its revisions as `Rev 1`, `M3` as `3 languages`, the rest as it is. */
 function tagName(tag: string): string {
   const code = CODES[tag.toUpperCase()];
   if (code) return code;
   if (/^[WUEJFGSIKBAC14]+$/.test(tag)) return [...tag].map((letter) => COUNTRIES[letter]).join(', ');
-  const revision = /^rev\s*0*(\d+)$/i.exec(tag);
+  // GoodTools' revisions, `REV01`, and GoodNES's of the program's ROM, `PRG1`.
+  const revision = /^(?:rev|prg)\s*0*(\d+)$/i.exec(tag);
   if (revision) return `Rev ${revision[1]}`;
+  // How many languages it speaks: `M3`.
+  const languages = /^M(\d+)$/.exec(tag);
+  if (languages) return `${languages[1]} languages`;
   return tag;
 }
 

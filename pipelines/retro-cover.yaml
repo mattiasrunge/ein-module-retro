@@ -1,0 +1,25 @@
+name: retro-cover
+description: A console game put in the games folder gets a picture from the game itself, its title screen as a rule
+
+# Subject is the game's file. `updated` with its sha256 is the upload's end, after the bytes have
+# landed, as an upload or an SFTP put records the sha256 once its last byte is written. The step
+# takes a picture only of a game that has none, so a game uploaded again keeps the one it has, and
+# a file that is no game (a gamelist.xml, a note) is let be. The pictures it writes are in images/,
+# which never starts it.
+trigger:
+  event: updated
+  nodeType: file
+  match:
+    nodePath: '/groups/users/retro/**'
+  unless:
+    nodePath: ['/groups/users/retro/images/**', '/groups/users/retro/*/images/**', '/groups/users/retro/**.xml']
+  filter: JSON_OUTPUT=1 attrs "$NODE_PATH" | jq -e .sha256 > /dev/null
+
+steps:
+  cover:
+    command: retro-cover $NODE_PATH
+    description: Run the game for 15 seconds of its own time and keep its most colourful frame as its picture
+
+options:
+  maxAttempts: 1
+  priority: 0

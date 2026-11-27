@@ -1,6 +1,7 @@
-import type { Command } from '@ein/client';
+import { type Command, PROCESSING_ATTR } from '@ein/client';
 import { encodePng } from '@games/png';
 import type { Game } from './api.ts';
+import { GAMES } from './catalog.ts';
 import type { Capture, Captured } from './capture-worker.ts';
 import { romOf } from './rom.ts';
 
@@ -63,11 +64,24 @@ async function captureFrame(cmd: Command, game: Game): Promise<{ width: number; 
 }
 
 /**
+ * Keep the games folder out of the media work, which would take every picture in it for a photo of
+ * the family's: its sizes, its faces, its text and a caption, found by search. An empty list of
+ * families of processing wants none, for everything under it.
+ */
+export async function keepFromProcessing(cmd: Command): Promise<void> {
+  const folder = await cmd.sys.vfs.get(cmd.access, GAMES);
+  const families = folder.attrs[PROCESSING_ATTR];
+  if (Array.isArray(families) && families.length === 0) return;
+  await cmd.sys.vfs.update(cmd.access, GAMES, { attrs: { [PROCESSING_ATTR]: [] } });
+}
+
+/**
  * Take a picture of `game` from the game itself, its title screen as a rule, and keep it as its
  * cover: `images/<file>.png` beside it, the folder made when it is not there.
  */
 export async function takeCover(cmd: Command, game: Game): Promise<string> {
   const { width, height, rgba } = await captureFrame(cmd, game);
+  await keepFromProcessing(cmd);
   const png = await encodePng(width, height, rgba);
   const { folder, name } = coverPath(game);
   const done = await cmd.execute(`mkdir -p '${folder.replaceAll("'", "'\\''")}'`);

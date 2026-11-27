@@ -12,7 +12,7 @@ for core in fceumm snes9x genesis_plus_gx; do
   # The glue is headed with Deno's ignore comments, so core's `deno fmt` and `deno lint` pass over
   # the generated file. Linked by em++, since Snes9x is C++. It runs only in a worker: the page's
   # engine worker (ui/retro/engine-worker.ts), which compiles the wasm itself (`instantiateWasm`),
-  # and the retro-covers service's, which hands it the bytes (`wasmBinary`); there is no main to run.
+  # and retro-cover's (lib/covers.ts), which hands it the bytes (`wasmBinary`); there is no main to run.
   em++ -O3 frontend.o "cores/$core.a" -o "$out/$core.js" \
     -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createCore \
     -sENVIRONMENT=worker --no-entry -sINVOKE_RUN=0 \

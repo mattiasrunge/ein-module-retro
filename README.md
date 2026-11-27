@@ -55,7 +55,8 @@ it. Files and folders dropped on the Games page go into `/groups/users/retro`.
 
 A game's card says the console, the year, the file's tags and its size, with
 GoodTools' country codes by the countries' names (`(JU)` is Japan, USA, `(W)`
-World) and its revisions as `Rev 1`. Its title, year, description and picture come from the console's
+World), its revisions (`(REV01)`, GoodNES's `(PRG1)`) as `Rev 1`, and `(M3)` as
+3 languages. Its title, year, description and picture come from the console's
 `gamelist.xml` when there is one, as RetroPie's scraper or Skraper writes it:
 put it in the console's folder. A picture `gamelist.xml` names relative to the
 folder (`./media/images/…`, Skraper's) is used as it is; one it names elsewhere
@@ -65,13 +66,20 @@ is looked for by its name in the console's `images` folder, so copy
 is called by its file's name, without its tags, and its picture is
 `images/<file>-image.jpg` or `images/<file>.png` when there is one.
 
-A game with no picture gets one from the game itself. The retro-covers service
-looks for such games each minute, runs each on its core with nobody at the
-controls for 15 seconds of the game's own time (about a second's work), and keeps
+A game with no picture gets one from the game itself, as it is put in the games
+folder. The retro-cover pipeline starts when a file's upload there has ended
+and runs `retro-cover` on it, which runs the game on its core with nobody at the
+controls for 15 seconds of the game's own time (about a second's work) and keeps
 the most colourful frame it saw as `images/<file>.png`: a black screen or a
 publisher's logo, a colour or two on one ground, loses to the title screen. A
 picture someone puts there instead, or one `gamelist.xml` names, is used from
-then on; delete the PNG for the service to take it again.
+then on. An administrator runs `retro-cover` for every game without a picture,
+`retro-cover <file>` for one, and `retro-cover --again` to take again the
+pictures the module took.
+
+The games folder is kept out of EiN's media work: `retro-cover` gives it an
+empty `processing` attribute, so its pictures are never taken for the family's
+photos, with their sizes, faces, text, captions and search.
 
 ## Play
 
@@ -108,7 +116,7 @@ the game's file as RetroArch names it:
 | `mod.json`                                   | The module's manifest: its route, its worker, its exports and that it needs the games module.                                    |
 | `etc/games.d/games.json`                     | The games module's drop-in: how the games are listed, where they are, which dropped files are.                                   |
 | `bin/retro-games`                            | Lists the games (`--json` for the Games page).                                                                                   |
-| `bin/retro-covers`, `services/retro-covers/` | The service that takes a picture of each game that has none.                                                                     |
+| `bin/retro-cover`, `pipelines/retro-cover.yaml` | Takes a picture of a game from the game itself, as it is put in the games folder.                                             |
 | `lib/systems.ts`                             | The consoles: their cores, folders and extensions.                                                                               |
 | `lib/catalog.ts`                             | Finds the games in the games folder.                                                                                             |
 | `lib/gamelist.ts`                            | Reads EmulationStation's `gamelist.xml`.                                                                                         |
@@ -137,8 +145,8 @@ It builds `engine/Containerfile` and exports the result into `assets/` with the
 local exporter. Each core is fetched at the commit the Containerfile pins, built
 by its own Makefile for Emscripten with its own libretro-common, and linked with
 `engine/frontend.c` into an ES module for a worker (`-sENVIRONMENT=worker`), with
-no `main` to run and nothing of the DOM: the page's engine worker and the
-retro-covers service's worker both load it.
+no `main` to run and nothing of the DOM: the page's engine worker and
+`retro-cover`'s worker both load it.
 
 ## Developing
 
