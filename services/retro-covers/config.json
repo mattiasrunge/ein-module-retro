@@ -1,0 +1,4 @@
+{
+  "description": "Takes a picture of each console game that has none, from the game itself",
+  "restartPolicy": "on-failure"
+}

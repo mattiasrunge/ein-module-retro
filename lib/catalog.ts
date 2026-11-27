@@ -22,8 +22,50 @@ const sizeText = (bytes: number): string => bytes >= 1e6 ? `${Math.round(bytes /
 /** A file's name without its extension. */
 const stemOf = (name: string): string => name.replace(/\.[^.]+$/, '');
 
+/** GoodTools' country codes, which a GoodNES or GoodGen name's brackets hold a letter or two of each (`(JU)`, `(W)`), by what they stand for. */
+const COUNTRIES: Record<string, string> = {
+  W: 'World',
+  U: 'USA',
+  E: 'Europe',
+  J: 'Japan',
+  F: 'France',
+  G: 'Germany',
+  S: 'Spain',
+  I: 'Italy',
+  K: 'Korea',
+  B: 'Brazil',
+  A: 'Australia',
+  C: 'China',
+  '1': 'Japan, Korea',
+  '4': 'USA, Brazil',
+};
+
+/** GoodTools' codes of more than a letter, which are never run together. */
+const CODES: Record<string, string> = {
+  UK: 'United Kingdom',
+  HK: 'Hong Kong',
+  NL: 'Netherlands',
+  GR: 'Greece',
+  FN: 'Finland',
+  FC: 'French Canada',
+  SW: 'Sweden',
+  PD: 'Public domain',
+  UNL: 'Unlicensed',
+  UNK: 'Unknown country',
+};
+
+/** A tag as a person reads it: GoodTools' country codes by the countries' names (`JU` → `Japan, USA`), its revisions as `Rev 1`, the rest as it is. */
+function tagName(tag: string): string {
+  const code = CODES[tag.toUpperCase()];
+  if (code) return code;
+  if (/^[WUEJFGSIKBAC14]+$/.test(tag)) return [...tag].map((letter) => COUNTRIES[letter]).join(', ');
+  const revision = /^rev\s*0*(\d+)$/i.exec(tag);
+  if (revision) return `Rev ${revision[1]}`;
+  return tag;
+}
+
 /** The words in a file's name in its brackets, its tags (`USA`, `Rev 1`), without those in square brackets, which are a dumper's. */
-const tagsOf = (stem: string): string[] => [...stem.matchAll(/\(([^)]*)\)/g)].map((match) => match[1].trim()).filter((tag) => tag !== '');
+const tagsOf = (stem: string): string[] => [...stem.matchAll(/\(([^)]*)\)/g)].map((match) => tagName(match[1].trim())).filter((tag) => tag !== '');
 
 /** A file's name as a game's title: without its extension, its tags and a dumper's marks. */
 const titleOf = (stem: string): string => stem.replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/_/g, ' ').trim() || stem;

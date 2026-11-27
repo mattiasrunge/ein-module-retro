@@ -1,8 +1,8 @@
 import { fileUrl } from '@ein/ui/lib';
 import type { Kept, StartOptions } from '@games/adapter';
 import type { Game } from '../../lib/api.ts';
+import { romOf } from '../../lib/rom.ts';
 import { systemById } from '../../lib/systems.ts';
-import { entriesOf, extract } from '../../lib/zip.ts';
 import { gamepads } from './input.ts';
 
 /** Where the module's built cores sit in EiN's tree. */
@@ -56,17 +56,6 @@ async function fetchFile(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const response = await fetch(fileUrl(path));
   if (!response.ok) throw new Error(`${path}: ${response.status} ${response.statusText}`);
   return new Uint8Array(await response.arrayBuffer());
-}
-
-/** The game's own file and its bytes: the file itself, or out of its ZIP archive the one named, else the first the console plays. */
-async function romOf(game: Game, bytes: Uint8Array<ArrayBuffer>): Promise<{ name: string; data: Uint8Array<ArrayBuffer> }> {
-  if (!/\.zip$/i.test(game.file)) return { name: game.file, data: bytes };
-  const system = systemById(game.family);
-  const entries = entriesOf(bytes);
-  const entry = entries.find((one) => one.name === game.entry) ??
-    entries.find((one) => system?.extensions.includes(/\.([^./]+)$/.exec(one.name)?.[1].toLowerCase() ?? '')) ?? entries[0];
-  if (!entry) throw new Error(`${game.file} has no game in it`);
-  return { name: entry.name.split('/').at(-1)!, data: await extract(bytes, entry) };
 }
 
 /** How many frames' sound, at the page's rate, the page keeps ahead of what it plays: a little more than it pulls at once. */

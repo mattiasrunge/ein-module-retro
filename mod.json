@@ -13,6 +13,7 @@
   "imports": {
     "@retro/api": "./lib/api.ts",
     "@retro/catalog": "./lib/catalog.ts",
+    "@retro/covers": "./lib/covers.ts",
     "@retro/systems": "./lib/systems.ts"
   },
   "ui": {

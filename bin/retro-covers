@@ -1,0 +1,53 @@
+#!ts
+/** retro-covers — the retro-covers service: takes a picture of each game that has none, from the game itself. */
+import type { CmdReturn, Command } from '@ein/client';
+import { findGames, GAMES } from '@retro/catalog';
+import { takeCover } from '@retro/covers';
+
+/** How long the service waits before it looks for new games again. */
+const AGAIN_MS = 60_000;
+
+const retroCovers = async (cmd: Command): CmdReturn => {
+  let stopping = false;
+  let wake = () => {};
+  cmd.onInterrupt(() => {
+    stopping = true;
+    wake();
+  });
+  await cmd.writeLn(`retro-covers: taking pictures of the games in ${GAMES} that have none`);
+  // A game that gave no picture is not tried again until the service starts again.
+  const failed = new Set<string>();
+  while (!stopping) {
+    const games = await findGames(cmd).catch(() => []);
+    for (const game of games) {
+      if (stopping) break;
+      if (game.cover || failed.has(game.path)) continue;
+      try {
+        await cmd.writeLn(`retro-covers: ${game.path} → ${await takeCover(cmd, game)}`);
+      } catch (error) {
+        failed.add(game.path);
+        await cmd.writeLn(`retro-covers: ${game.path}: ${error instanceof Error ? error.message : error}`);
+      }
+    }
+    await new Promise<void>((resolve) => {
+      wake = resolve;
+      setTimeout(resolve, AGAIN_MS);
+    });
+  }
+  return 0;
+};
+
+retroCovers.spec = {
+  name: 'retro-covers',
+  admin: true,
+  daemon: true,
+  effect: 'write' as const,
+  json: false,
+  description:
+    `Take a picture of each game in ${GAMES} that has none, from the game itself: run it for 15 seconds of its own time, the most colourful frame, its title screen as a rule, kept as images/<file>.png beside it (the retro-covers service)`,
+  args: [],
+  flags: [],
+  examples: ['service restart retro-covers'],
+};
+
+export default retroCovers;

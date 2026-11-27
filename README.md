@@ -47,8 +47,9 @@ enough. A game's file put in `/groups/users/retro` itself is found by its
 extension, a `.bin` by its Mega Drive header, and a ZIP archive by the game in
 it. Files and folders dropped on the Games page go into `/groups/users/retro`.
 
-A game's card says the console, the year, the file's tags (`USA`, `Rev 1`) and
-its size. Its title, year, description and picture come from the console's
+A game's card says the console, the year, the file's tags and its size, with
+GoodTools' country codes by the countries' names (`(JU)` is Japan, USA, `(W)`
+World) and its revisions as `Rev 1`. Its title, year, description and picture come from the console's
 `gamelist.xml` when there is one, as RetroPie's scraper or Skraper writes it:
 put it in the console's folder. A picture `gamelist.xml` names relative to the
 folder (`./media/images/…`, Skraper's) is used as it is; one it names elsewhere
@@ -57,6 +58,14 @@ is looked for by its name in the console's `images` folder, so copy
 `downloaded_images/<console>` there as `images`. Without `gamelist.xml` a game
 is called by its file's name, without its tags, and its picture is
 `images/<file>-image.jpg` or `images/<file>.png` when there is one.
+
+A game with no picture gets one from the game itself. The retro-covers service
+looks for such games each minute, runs each on its core with nobody at the
+controls for 15 seconds of the game's own time (about a second's work), and keeps
+the most colourful frame it saw as `images/<file>.png`: a black screen or a
+publisher's logo, a colour or two on one ground, loses to the title screen. A
+picture someone puts there instead, or one `gamelist.xml` names, is used from
+then on; delete the PNG for the service to take it again.
 
 ## Play
 
@@ -86,10 +95,13 @@ the game's file as RetroArch names it:
 | `mod.json`                           | The module's manifest: its route, its exports and that it needs the games module.              |
 | `etc/games.d/games.json`             | The games module's drop-in: how the games are listed, where they are, which dropped files are. |
 | `bin/retro-games`                    | Lists the games (`--json` for the Games page).                                                 |
+| `bin/retro-covers`, `services/retro-covers/` | The service that takes a picture of each game that has none.                           |
 | `lib/systems.ts`                     | The consoles: their cores, folders and extensions.                                             |
 | `lib/catalog.ts`                     | Finds the games in the games folder.                                                           |
 | `lib/gamelist.ts`                    | Reads EmulationStation's `gamelist.xml`.                                                       |
 | `lib/zip.ts`                         | Reads a ZIP archive's names, and one file out of it.                                           |
+| `lib/rom.ts`                         | A game's own file out of its file, zipped or not.                                              |
+| `lib/covers.ts`, `lib/capture-worker.ts` | Runs a game in a worker of its own and keeps its most colourful frame as its picture.      |
 | `ui/adapter.ts`                      | The games module's adapter: the keys, F2 and F4, and what is kept.                             |
 | `ui/retro/engine.ts`                 | Loads a core and a game, runs its frames on time, resamples its sound, keeps its saves.        |
 | `ui/retro/input.ts`                  | The keyboard's and the gamepads' buttons, as libretro's joypad's.                              |
