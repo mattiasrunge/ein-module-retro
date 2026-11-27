@@ -9,24 +9,30 @@ the sound.
 The emulators are [libretro](https://www.libretro.com) cores, the same ones
 RetroPie and RetroArch run, built to WebAssembly with Emscripten:
 
-| Console                     | Core                                                              |
-| --------------------------- | ----------------------------------------------------------------- |
-| NES and Famicom             | [FCEUmm](https://github.com/libretro/libretro-fceumm)             |
-| Super NES                   | [Snes9x](https://github.com/libretro/snes9x)                      |
-| Mega Drive, Master System   | [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX)    |
+| Console                   | Core                                                           |
+| ------------------------- | -------------------------------------------------------------- |
+| NES and Famicom           | [FCEUmm](https://github.com/libretro/libretro-fceumm)          |
+| Super NES                 | [Snes9x](https://github.com/libretro/snes9x)                   |
+| Mega Drive, Master System | [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX) |
 
 There is no RetroArch and no SDL: each core is linked with the module's own
-small frontend (`engine/frontend.c`), which runs one frame at a time when the
-page asks for it and hands back the picture, the sound and the battery-backed
-memory. The adapter (`ui/adapter.ts`) loads a core at runtime from the module's
-`assets/` directory and hands it to the games module's page.
+small frontend (`engine/frontend.c`), which runs one frame at a time when it is
+asked and hands back the picture, the sound and the battery-backed memory. The
+core runs in the module's Web Worker (`ui/retro/engine-worker.ts`), on the
+games module's engine kit (`@games/engine`), so a slow frame never stalls the
+page: the worker loads the core at runtime from the module's `assets/`
+directory, runs the game's frames on time, and hands the page each new frame as
+a picture and the sound at the page's rate. The adapter (`ui/adapter.ts`)
+starts it with the games module's `startWorkerGame` (`@games/worker`) and hands
+it the keys and the gamepads.
 
 It is not one of EiN's own modules and has nothing to do with a family's
 archive.
 
 ## Install
 
-It needs EiN's games module (`games`, 0.1 or later). As an administrator, open
+It needs EiN's games module (`games`, 0.1.1-dev.2 or later, whose engine kit it
+runs on) and an EiN whose modules may have Web Workers (module API 0.15.77). As an administrator, open
 **Settings → Modules**, choose **Install**, and give
 `https://github.com/mattiasrunge/ein-module-retro` under **From a repository**.
 
@@ -71,13 +77,20 @@ then on; delete the PNG for the service to take it again.
 
 Each game's card on the Games page opens its page, `/games/retro/<game>`, and
 **Play** starts it. The game runs at its console's speed whatever the screen's
-rate, drawn for a 4:3 television, with its sound.
+rate: each animation frame the worker runs the console's frames that are due by
+the time since the last, one on a screen as fast as the console, and now and
+then one more or one fewer for the little the two differ by. Its picture is
+drawn for a 4:3 television. Its sound, played at the console's own rate, is
+resampled to the page's, a little faster or slower to keep a few frames' worth
+waiting, so it keeps in step with the game without gaps.
 
 The keys are RetroArch's: the arrows are the pad, X and Z its A and B, S and A
 its X and Y, Q and W its shoulder buttons, Enter Start and right Shift Select.
 On the Mega Drive Z, X and A are its B, C and A. A gamepad plays too, the
 browser's first for the first player and its second for the second, its buttons
-where the Super NES pad has them.
+where the Super NES pad has them. The page reads the gamepads at each animation
+frame, since a worker cannot, and posts their buttons to the worker when they
+change.
 
 What a player keeps of a game is in their home, `~/.retro/<game>/`, named after
 the game's file as RetroArch names it:
@@ -90,26 +103,29 @@ the game's file as RetroArch names it:
 
 ## Files
 
-| Path                                 | What it is                                                                                     |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `mod.json`                           | The module's manifest: its route, its exports and that it needs the games module.              |
-| `etc/games.d/games.json`             | The games module's drop-in: how the games are listed, where they are, which dropped files are. |
-| `bin/retro-games`                    | Lists the games (`--json` for the Games page).                                                 |
-| `bin/retro-covers`, `services/retro-covers/` | The service that takes a picture of each game that has none.                           |
-| `lib/systems.ts`                     | The consoles: their cores, folders and extensions.                                             |
-| `lib/catalog.ts`                     | Finds the games in the games folder.                                                           |
-| `lib/gamelist.ts`                    | Reads EmulationStation's `gamelist.xml`.                                                       |
-| `lib/zip.ts`                         | Reads a ZIP archive's names, and one file out of it.                                           |
-| `lib/rom.ts`                         | A game's own file out of its file, zipped or not.                                              |
-| `lib/covers.ts`, `lib/capture-worker.ts` | Runs a game in a worker of its own and keeps its most colourful frame as its picture.      |
-| `ui/adapter.ts`                      | The games module's adapter: the keys, F2 and F4, and what is kept.                             |
-| `ui/retro/engine.ts`                 | Loads a core and a game, runs its frames on time, resamples its sound, keeps its saves.        |
-| `ui/retro/input.ts`                  | The keyboard's and the gamepads' buttons, as libretro's joypad's.                              |
-| `ui/pages/game.tsx`                  | The route `/games/retro/:game`, the games module's page with this module's adapter.            |
-| `assets/<core>.js`, `.wasm`          | The built cores, committed, since a module is installed as its repository stands. `assets/cores-build.txt` says what built them. |
-| `engine/`                            | The frontend and the build: `Containerfile`, `build.sh`, `archive.sh`.                         |
-| `scripts/build-engine.sh`            | Rebuilds the cores in `assets/`.                                                               |
-| `deno.jsonc`                         | Generated from `mod.json` by core's `deno task sync:modules`, for type-checking in a core checkout. |
+| Path                                         | What it is                                                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `mod.json`                                   | The module's manifest: its route, its worker, its exports and that it needs the games module.                                    |
+| `etc/games.d/games.json`                     | The games module's drop-in: how the games are listed, where they are, which dropped files are.                                   |
+| `bin/retro-games`                            | Lists the games (`--json` for the Games page).                                                                                   |
+| `bin/retro-covers`, `services/retro-covers/` | The service that takes a picture of each game that has none.                                                                     |
+| `lib/systems.ts`                             | The consoles: their cores, folders and extensions.                                                                               |
+| `lib/catalog.ts`                             | Finds the games in the games folder.                                                                                             |
+| `lib/gamelist.ts`                            | Reads EmulationStation's `gamelist.xml`.                                                                                         |
+| `lib/zip.ts`                                 | Reads a ZIP archive's names, and one file out of it.                                                                             |
+| `lib/rom.ts`                                 | A game's own file out of its file, zipped or not.                                                                                |
+| `lib/covers.ts`, `lib/capture-worker.ts`     | Runs a game in a worker of its own and keeps its most colourful frame as its picture.                                            |
+| `ui/adapter.ts`                              | The games module's adapter: the keys, F2 and F4, and what is kept.                                                               |
+| `ui/retro/engine.ts`                         | Starts a game in the engine worker: its file, out of its archive, and the player's saves.                                        |
+| `ui/retro/engine-worker.ts`                  | The engine worker: loads the core and the game, runs its frames on time, keeps its saves.                                        |
+| `ui/retro/sound.ts`                          | The core's sound in the worker, resampled to the page's rate and kept in step with the game.                                     |
+| `ui/retro/start.ts`                          | What the page and the worker share: the worker's start message, its keys, the gamepads.                                          |
+| `ui/retro/input.ts`                          | The keyboard's and the gamepads' buttons, as libretro's joypad's.                                                                |
+| `ui/pages/game.tsx`                          | The route `/games/retro/:game`, the games module's page with this module's adapter.                                              |
+| `assets/<core>.js`, `.wasm`                  | The built cores, committed, since a module is installed as its repository stands. `assets/cores-build.txt` says what built them. |
+| `engine/`                                    | The frontend and the build: `Containerfile`, `build.sh`, `archive.sh`.                                                           |
+| `scripts/build-engine.sh`                    | Rebuilds the cores in `assets/`.                                                                                                 |
+| `deno.jsonc`                                 | Generated from `mod.json` by core's `deno task sync:modules`, for type-checking in a core checkout.                              |
 
 ## Building the cores
 
@@ -120,7 +136,9 @@ Needs only docker with buildx, or podman; nothing is installed on the host.
 It builds `engine/Containerfile` and exports the result into `assets/` with the
 local exporter. Each core is fetched at the commit the Containerfile pins, built
 by its own Makefile for Emscripten with its own libretro-common, and linked with
-`engine/frontend.c`.
+`engine/frontend.c` into an ES module for a worker (`-sENVIRONMENT=worker`), with
+no `main` to run and nothing of the DOM: the page's engine worker and the
+retro-covers service's worker both load it.
 
 ## Developing
 
