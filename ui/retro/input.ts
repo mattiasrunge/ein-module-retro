@@ -1,27 +1,11 @@
 /**
- * The consoles' controllers: libretro's joypad, a bit for each button, set from the keyboard as
- * RetroArch's own keys set the first player's, and from gamepads in the browser's standard
- * mapping, the first for the first player, the second for the second.
+ * The consoles' controllers: libretro's joypad, a bit for each button, set from the keyboard by the
+ * player's keys (`keys.ts`) and from gamepads in the browser's standard mapping, the first for the
+ * first player, the second for the second.
  */
 
 /** libretro's joypad buttons, by their RETRO_DEVICE_ID_JOYPAD_* numbers. */
 export const PAD = { B: 0, Y: 1, SELECT: 2, START: 3, UP: 4, DOWN: 5, LEFT: 6, RIGHT: 7, A: 8, X: 9, L: 10, R: 11 } as const;
-
-/** The keys the first player's joypad is played with, by `KeyboardEvent.code`: RetroArch's. */
-const KEYS: Record<string, number> = {
-  ArrowUp: PAD.UP,
-  ArrowDown: PAD.DOWN,
-  ArrowLeft: PAD.LEFT,
-  ArrowRight: PAD.RIGHT,
-  KeyZ: PAD.B,
-  KeyX: PAD.A,
-  KeyA: PAD.Y,
-  KeyS: PAD.X,
-  KeyQ: PAD.L,
-  KeyW: PAD.R,
-  Enter: PAD.START,
-  ShiftRight: PAD.SELECT,
-};
 
 /**
  * A standard gamepad's buttons by their index, as the joypad's: the bottom of the four is B, the
@@ -45,9 +29,6 @@ const BUTTONS: Record<number, number> = {
 
 /** How far a stick goes before it presses the joypad's direction. */
 const STICK = 0.5;
-
-/** The joypad a `KeyboardEvent.code` presses a button of, undefined for a key that is none. */
-export const padButton = (code: string): number | undefined => KEYS[code];
 
 /** The buttons held on the browser's gamepads, the first's and the second's, a bit each. */
 export function gamepads(): [number, number] {

@@ -4,7 +4,8 @@ import { fetchFile, startWorkerGame } from '@games/worker';
 import type { Game } from '../../lib/api.ts';
 import { romOf } from '../../lib/rom.ts';
 import { systemById } from '../../lib/systems.ts';
-import { gamepads, padButton } from './input.ts';
+import { gamepads } from './input.ts';
+import { loadKeys, padButton } from './keys.ts';
 import { LOAD_STATE, type Pads, type RetroStart, SAVE_STATE, SAVES } from './start.ts';
 
 /** Where the module's built cores sit in EiN's tree. */
@@ -18,11 +19,11 @@ const STATE_KEYS: Record<string, number> = { F2: SAVE_STATE, F4: LOAD_STATE };
  * fetched and, when zipped, taken out of its archive here, and handed to the worker whole with the
  * player's files of it, `kept`: the cartridge's battery-backed memory, `<file>.srm` as RetroArch
  * names it, and the machine saved where it was, `<file>.state`; `onKeep` hears each as the game
- * changes them. The keys are the joypad's, F2 and F4 save the machine and go back to it, and the
+ * changes them. The player's keys (`keys.ts`) are the joypad's, F2 and F4 save the machine and go back to it, and the
  * gamepads are read at each animation frame and posted when they change; in a demo nothing plays.
  */
 export async function startRetro({ game, kept, demo, ...options }: StartOptions<Game>): Promise<RunningGame> {
-  const rom = await romOf(game, await fetchFile(game.path));
+  const [rom] = await Promise.all([fetchFile(game.path).then((file) => romOf(game, file)), loadKeys()]);
   const stem = rom.name.replace(/\.[^.]+$/, '');
   const payload: RetroStart = {
     glue: fileUrl(`${ASSETS}/${game.core}.js`),
