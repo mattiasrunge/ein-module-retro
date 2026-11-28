@@ -136,20 +136,23 @@ is not hosted. Nothing of the game runs on the server: the games module's relay
 passes the players' buttons between their browsers, each of which runs the same
 console.
 
-The first to join hosts and plays the first pad; the other plays the second.
-As the other joins, the host's browser hands them its console as it is: the
-whole machine and the cartridge's battery-backed memory, so both play on from
-the same frame of the host's game. From then on a frame runs once both players'
-buttons for it are in. Each player's buttons are sent a few frames before they
-are played, as many as the time a message takes there and back calls for, so
-they reach the other in time; a player whose other has not sent theirs yet
-waits, and catches up. Every five seconds both say what their consoles come to,
-and when the two differ the host hands its console over again.
+The first to join hosts and plays the first pad; the next plays the second, and
+up to six more watch: they see the game as the players play it, and nobody
+waits for them. The line under the game's title says who is player 1, who is
+player 2 and who watches. When a player leaves, the first of those watching
+takes their pad. As someone joins, the host's browser hands everyone its console
+as it is: the whole machine and the cartridge's battery-backed memory, so all
+play on from the same frame of the host's game. From then on a frame runs once
+both players' buttons for it are in. Each player's buttons are sent a few
+frames before they are played, as many as the time a message takes there and
+back calls for, so they reach the others in time; one whose buttons have not
+come yet is waited for, and the rest catch up. Every five seconds the host says what its console comes
+to, and one whose console differs is handed the host's again.
 
-Only the host goes back to a saved console (**F4**), which the other is handed
-too; **F2** saves for each player alone. What the game writes to the cartridge
-is kept as the host's: the other player's own `.srm` of the game is left as it
-was. When one of the two leaves, the other plays on alone.
+Only the host goes back to a saved console (**F4**), which the others are
+handed too; **F2** saves for each player alone. What the game writes to the cartridge
+is kept as the host's: the others' own `.srm` of the game is left as it was.
+When everyone else leaves, the one left plays on alone.
 
 ## Files
 

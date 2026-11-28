@@ -1,29 +1,31 @@
 /**
- * Playing together, in the engine worker: two players, each on their own computer, play one game
- * through the games module's relay, each browser running the same core on the same machine. Only
- * the buttons travel. The relay's host (the player seated longest) plays the first pad, the other
- * the second.
+ * Playing together, in the engine worker: players each on their own computer play one game through
+ * the games module's relay, each browser running the same core on the same machine. Only the
+ * buttons travel. The relay's host (the player seated longest) plays the first pad; the first other
+ * player by their address on the relay plays the second; everyone else watches, playing both
+ * players' buttons and sending none, and nobody waits for them. Who plays which pad, and who
+ * watches, each player's page says (`status`).
  *
- * The other player asks for the host's machine once their game has started (`ASK`), and again
- * now and then until it comes; the host plays on alone till then. The host hands it over (`SYNC`):
- * its state and the cartridge's battery-backed memory, from which both run frame 0 on, the host
- * too, which puts the state it hands over in place as well: a core may keep more than its state
- * holds (Genesis Plus GX does), so the host's machine as it ran would not be the other's. Then a
- * frame runs once both players' buttons for it are in: each player's buttons are sent `delay`
- * frames before they are played, so they reach the other in time, and a player whose other's have
- * not come yet waits. The delay is each player's own, from the longest of the last few times a
- * datagram took there and back (`PING`); one that grows sends a frame more, one that shrinks sends
- * none until the frames catch up. The cores play the same buttons the same way, so both machines
- * stay as one: every few seconds each says what its machine comes to (`CHECK`), and when they
- * differ the host hands its machine over again. The host's going leaves the other playing alone,
- * the next host; the other's going leaves the host playing alone.
+ * Whoever is not the host asks for the host's machine once their game has started (`ASK`), and
+ * again now and then until it comes; the host plays on alone till then. The host hands it to
+ * everyone at once (`SYNC`): its state and the cartridge's battery-backed memory, from which all
+ * run frame 0 on, the host too, which puts the state in place as well: a core may keep more than its
+ * state holds (Genesis Plus GX does), so the host's machine as it ran would not be the others'. Then
+ * a frame runs once both players' buttons for it are in: each player's buttons are sent to
+ * everyone `delay` frames before they are played, so they reach the other in time, and one whose
+ * buttons have not come yet is waited for. The delay is each player's own, from the longest of the
+ * last few times a datagram took to the other player and back (`PING`); one that grows sends a
+ * frame more, one that shrinks sends none until the frames catch up. The cores play the same
+ * buttons the same way, so the machines stay as one: every few seconds the host says what its
+ * machine comes to (`CHECK`), and whoever's differs asks for it again. When the players change, a
+ * player leaving or one watching taking their pad, everyone counts from the host's machine again.
  *
  * Everything goes as datagrams on `PORT`, each one message whose first byte says what it is; the
  * relay's link loses nothing and keeps the order, so nothing is acknowledged or sent again, and a
  * message longer than a datagram goes in parts (`PART`), one after the other.
  */
 import type { EngineNetwork } from '@games/engine';
-import { addressNumber, type RelayRoster } from '@games/net';
+import { addressNumber, BROADCAST_ADDRESS, type RelayRoster } from '@games/net';
 import type { Pads } from './start.ts';
 
 /** The port the module's datagrams go to and from. */
@@ -38,6 +40,9 @@ const PING = 5;
 const PONG = 6;
 const ASK = 7;
 
+/** Every other player in the game. */
+const EVERYONE = addressNumber(BROADCAST_ADDRESS);
+
 /** The longest message a datagram carries whole, less than a relayed frame's room. */
 const DATAGRAM = 60_000;
 
@@ -49,13 +54,13 @@ const MAX_DELAY = 12;
 const PING_MS = 1000;
 const ROUND_TRIPS = 5;
 
-/** How often a guest without the host's machine asks for it: one whose page came back may find the roster as the host last saw it. */
+/** How often one without the host's machine asks for it: one whose page came back may find the roster as the host last saw it. */
 const ASK_MS = 3000;
 
-/** Every how many frames the players say what their machines come to. */
+/** Every how many frames the host says what its machine comes to. */
 const CHECK_EVERY = 300;
 
-/** What of the core the players' machines are handed over and compared with. */
+/** What of the core the machines are handed over and compared with. */
 export type Machine = {
   /** The whole machine as it is now. */
   save(): Uint8Array | undefined;
@@ -69,6 +74,9 @@ export type Machine = {
 /** What the host's `SYNC` says before its bytes: which handing over it is, and how many of its bytes are the state, the rest the battery-backed memory. */
 type SyncHeader = { epoch: number; state: number };
 
+/** How this player is in the game: alone in it, the host on the first pad, the other player on the second, or watching. */
+type Role = 'alone' | 'host' | 'second' | 'watcher';
+
 /** FNV-1a over `bytes`: what a machine comes to, to compare. */
 function hash(bytes: Uint8Array): number {
   let value = 0x811c9dc5;
@@ -81,37 +89,39 @@ const decoder = new TextDecoder();
 
 /**
  * One player's end of a game played together. `step` is asked before each frame the console runs:
- * it answers both pads' buttons for it, or nothing while the frame waits for the other player's, or
- * for the host's machine; `ran` follows each frame it answered.
+ * it answers both pads' buttons for it, or nothing while the frame waits for the players' buttons,
+ * or for the host's machine; `ran` follows each frame it answered.
  */
 export class Netplay {
-  /** Whom this player plays with, and how: alone, as the host, or as the other player. */
-  #role: 'alone' | 'host' | 'guest' = 'alone';
-  #peer?: number;
+  #role: Role = 'alone';
+  /** The players' addresses: the host's, on the first pad, and the second pad's. */
+  #host?: number;
+  #second?: number;
+  /** Everyone in the game but this player. */
+  #others = new Set<number>();
   /** Which handing over the frames are counted from: a datagram of another is from before it. */
   #epoch = 0;
-  /** Whether a guest has the host's machine, and so plays; whether the host has handed it over, and so plays with the other. */
+  /** Whether this player plays the host's machine; for the host, whether it has handed it over, and so plays with the others. */
   #synced = false;
   /** Whether this player has played the host's machine: its cartridge's memory is then the host's, never kept as this player's. */
   #borrowed = false;
-  /** The next frame to run, and the frames' buttons, this player's and the other's, by frame. */
+  /** The next frame to run, and each pad's buttons by frame. */
   #frame = 0;
-  readonly #mine = new Map<number, number>();
-  readonly #theirs = new Map<number, number>();
+  readonly #pads: [Map<number, number>, Map<number, number>] = [new Map(), new Map()];
   /** The last frame this player's buttons were sent for. */
   #sent = -1;
   #delay = MIN_DELAY;
   readonly #roundTrips: number[] = [];
   #pinged = -Infinity;
   #asked = -Infinity;
-  /** What this machine came to at a frame, and the other's, while one waits for the other. */
+  /** What this machine came to at a frame, and the host's, while one waits for the other. */
   readonly #ownChecks = new Map<number, number>();
-  readonly #theirChecks = new Map<number, number>();
+  readonly #hostChecks = new Map<number, number>();
   /** The host hands its machine over at its next step. */
   #handOver = false;
   /** The parts of a long message from each address, until its last. */
   readonly #parts = new Map<number, Uint8Array[]>();
-  /** How many frames waited for the other player since the last line said so. */
+  /** How many frames waited for the players' buttons since the last line said so. */
   #waited = 0;
 
   constructor(
@@ -119,7 +129,8 @@ export class Netplay {
     private readonly machine: Machine,
     private readonly fps: number,
     private readonly log: (line: string) => void,
-    private readonly say: (label: string) => void,
+    /** Say what the player waits for before the game shows, and who plays which pad while it runs. */
+    private readonly say: { progress(label: string): void; status(line: string): void },
   ) {
     network.open(PORT);
   }
@@ -131,22 +142,17 @@ export class Netplay {
 
   /** Whether this player may go back to a saved machine: alone or as the host, who hands it over then. */
   get loads(): boolean {
-    return this.#role !== 'guest';
+    return this.#role === 'alone' || this.#role === 'host';
   }
 
-  /** Whether a guest is still waiting for the host's machine, and so has nothing to show of it. */
-  get waiting(): boolean {
-    return this.#role === 'guest' && !this.#synced;
-  }
-
-  /** This player went back to a saved machine: as the host, the other is handed it. */
+  /** This player went back to a saved machine: as the host playing with the others, they are handed it. */
   loaded(): void {
     if (this.#role === 'host' && this.#synced) this.#handOver = true;
   }
 
   /**
    * Before a frame: follow the relay's roster, read what came, and answer the buttons both pads
-   * hold in this frame, `held` this player's; nothing while it waits.
+   * hold in this frame, `held` this player's own; nothing while it waits.
    */
   step(held: number): Pads | undefined {
     const roster = this.network.relay;
@@ -154,81 +160,116 @@ export class Netplay {
     for (let datagram = this.network.recv(PORT); datagram; datagram = this.network.recv(PORT)) this.#heard(datagram.ip, datagram.data);
     if (this.#role === 'host' && this.#handOver) this.#hand();
     if (this.#role === 'alone' || (this.#role === 'host' && !this.#synced)) return [held, 0];
-    if (this.#role === 'guest' && !this.#synced) {
+    if (!this.#synced) {
       this.#ask();
       return undefined;
     }
-    this.#ping();
-    // This player's buttons, `delay` frames ahead of the frame that plays them.
-    const ahead = this.#frame + this.#delay;
-    if (this.#sent < ahead) {
-      const from = this.#sent + 1;
-      for (let frame = from; frame <= ahead; frame++) this.#mine.set(frame, held);
-      this.#sendInput(from, ahead);
-      this.#sent = ahead;
-    }
-    const mine = this.#mine.get(this.#frame);
-    const theirs = this.#theirs.get(this.#frame);
-    if (mine === undefined || theirs === undefined) {
+    const pad = this.#role === 'host' ? 0 : this.#role === 'second' ? 1 : undefined;
+    if (pad !== undefined) this.#play(pad, held);
+    const first = this.#pads[0].get(this.#frame);
+    const second = this.#pads[1].get(this.#frame);
+    if (first === undefined || second === undefined) {
       this.#waited++;
       return undefined;
     }
-    if (this.#waited >= this.fps) this.log(`net: waited ${this.#waited} frames for the other player`);
+    if (this.#waited >= this.fps) this.log(`net: waited ${this.#waited} frames for the players`);
     this.#waited = 0;
-    this.#mine.delete(this.#frame);
-    this.#theirs.delete(this.#frame);
-    return this.#role === 'host' ? [mine, theirs] : [theirs, mine];
+    this.#pads[0].delete(this.#frame);
+    this.#pads[1].delete(this.#frame);
+    return [first, second];
   }
 
-  /** After a frame `step` answered was run: the next is due, and now and then what the machine came to is said. */
+  /** After a frame `step` answered was run: the next is due, and now and then what the machine came to is said or compared. */
   ran(): void {
     const frame = this.#frame++;
-    if (!this.#synced || this.#peer === undefined || frame % CHECK_EVERY !== CHECK_EVERY - 1) return;
+    if (!this.#synced || this.#role === 'alone' || frame % CHECK_EVERY !== CHECK_EVERY - 1) return;
     const state = this.machine.save();
     if (!state) return;
     const value = hash(state);
-    this.#ownChecks.set(frame, value);
+    if (this.#role !== 'host') {
+      this.#ownChecks.set(frame, value);
+      return this.#compare(frame);
+    }
     const message = new Uint8Array(13);
     const view = new DataView(message.buffer);
     message[0] = CHECK;
     view.setUint32(1, this.#epoch);
     view.setUint32(5, frame);
     view.setUint32(9, value);
-    this.network.send(PORT, this.#peer, PORT, message);
-    this.#compare(frame);
+    this.network.send(PORT, EVERYONE, PORT, message);
   }
 
-  /** Decide whom to play with by the roster. */
+  /** A player's own buttons, `delay` frames ahead of the frame that plays them, to everyone; and how long a datagram takes to the other player and back. */
+  #play(pad: 0 | 1, held: number): void {
+    this.#ping();
+    const ahead = this.#frame + this.#delay;
+    if (this.#sent >= ahead) return;
+    const from = this.#sent + 1;
+    const message = new Uint8Array(9 + 2 * (ahead - from + 1));
+    const view = new DataView(message.buffer);
+    message[0] = INPUT;
+    view.setUint32(1, this.#epoch);
+    view.setUint32(5, from);
+    for (let frame = from; frame <= ahead; frame++) {
+      this.#pads[pad].set(frame, held);
+      view.setUint16(9 + 2 * (frame - from), held);
+    }
+    this.network.send(PORT, EVERYONE, PORT, message);
+    this.#sent = ahead;
+  }
+
+  /** Who plays which pad and who watches, by the roster; when the players change, everyone counts from the host's machine again. */
   #follow(roster: RelayRoster): void {
     const self = addressNumber(roster.you);
     const host = addressNumber(roster.host);
-    const other = roster.players.map((player) => addressNumber(player.address)).find((address) => address !== self);
-    const role = other === undefined ? 'alone' : host === self ? 'host' : 'guest';
-    if (role === this.#role && other === this.#peer) return;
+    const addresses = roster.players.map((player) => addressNumber(player.address));
+    const second = addresses.find((address) => address !== host);
+    const role: Role = addresses.length < 2 ? 'alone' : self === host ? 'host' : self === second ? 'second' : 'watcher';
+    const others = new Set(addresses.filter((address) => address !== self));
+    const changed = role !== this.#role || host !== this.#host || second !== this.#second;
+    const joined = others.size !== this.#others.size || [...others].some((address) => !this.#others.has(address));
+    this.#others = others;
+    if (!changed) {
+      if (joined) this.#status(roster);
+      return;
+    }
     const was = this.#role;
     this.#role = role;
-    this.#peer = other;
+    this.#host = host;
+    this.#second = second;
     this.#synced = false;
     this.#handOver = false;
     this.#reset();
+    this.#status(roster);
+    const seat = (address?: number) => roster.players.find((player) => addressNumber(player.address) === address)?.seat ?? 'the host';
     if (role === 'alone') {
       if (was !== 'alone') this.log('net: playing alone');
-      return;
-    }
-    const seat = roster.players.find((player) => addressNumber(player.address) === other)?.seat ?? 'the other player';
-    if (role === 'host') this.log(`net: hosting, ${seat} plays the second pad once their game has started`);
+    } else if (role === 'host') this.log(`net: hosting, ${seat(second)} plays the second pad once their game has started`);
     else {
-      this.log(`net: joining ${seat}'s game, on the second pad`);
+      const as = role === 'second' ? 'on the second pad' : 'to watch';
+      this.log(`net: joining ${seat(host)}'s game ${as}`);
       this.#asked = -Infinity;
-      this.say(`Joining ${seat}'s game`);
+      this.say.progress(`Joining ${seat(host)}'s game ${as}`);
     }
   }
 
-  /** The host hands the other player its machine, from which both count frames from 0. */
+  /** Say who plays which pad and who watches, this player as `you`. */
+  #status(roster: RelayRoster): void {
+    if (this.#role === 'alone') return this.say.status('You are player 1; whoever joins next is player 2.');
+    const name = (address: number) => {
+      const player = roster.players.find((each) => addressNumber(each.address) === address);
+      return `${player?.seat ?? '?'}${player?.address === roster.you ? ' (you)' : ''}`;
+    };
+    const watching = roster.players.map((player) => addressNumber(player.address)).filter((address) => address !== this.#host && address !== this.#second);
+    const line = [`Player 1: ${name(this.#host!)}`, `Player 2: ${name(this.#second!)}`, ...(watching.length ? [`Watching: ${watching.map(name).join(', ')}`] : [])];
+    this.say.status(`${line.join(' · ')}.`);
+  }
+
+  /** The host hands everyone its machine, from which all count frames from 0. */
   #hand(): void {
     this.#handOver = false;
     const state = this.machine.save();
-    if (!state || this.#peer === undefined) {
+    if (!state) {
       this.log('net: the machine could not be saved to hand over');
       return;
     }
@@ -247,13 +288,13 @@ export class Netplay {
     whole.set(header, 3);
     whole.set(state, 3 + header.length);
     whole.set(sram, 3 + header.length + state.length);
-    this.log(`net: handing over the machine, ${state.length} bytes and ${sram.length} of the cartridge's`);
-    this.#post(this.#peer, whole);
+    this.log(`net: handing over the machine to ${this.#others.size}, ${state.length} bytes and ${sram.length} of the cartridge's`);
+    this.#post(EVERYONE, whole);
   }
 
   /** A datagram came from `address`. */
   #heard(address: number, data: Uint8Array): void {
-    if (data.length === 0 || address !== this.#peer) return;
+    if (data.length === 0 || !this.#others.has(address)) return;
     if (data[0] === PART) {
       const parts = this.#parts.get(address) ?? [];
       parts.push(data.slice(2));
@@ -274,17 +315,19 @@ export class Netplay {
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     switch (data[0]) {
       case SYNC:
-        return this.#landed(data, view);
+        if (address === this.#host) this.#landed(data, view);
+        return;
       case INPUT: {
-        if (data.length < 9 || view.getUint32(1) !== this.#epoch) return;
+        const pad = address === this.#host ? 0 : address === this.#second ? 1 : undefined;
+        if (pad === undefined || data.length < 9 || view.getUint32(1) !== this.#epoch) return;
         const from = view.getUint32(5);
-        for (let at = 9; at + 1 < data.length; at += 2) this.#theirs.set(from + (at - 9) / 2, view.getUint16(at));
+        for (let at = 9; at + 1 < data.length; at += 2) this.#pads[pad].set(from + (at - 9) / 2, view.getUint16(at));
         return;
       }
       case CHECK: {
-        if (data.length < 13 || view.getUint32(1) !== this.#epoch) return;
+        if (address !== this.#host || data.length < 13 || view.getUint32(1) !== this.#epoch) return;
         const frame = view.getUint32(5);
-        this.#theirChecks.set(frame, view.getUint32(9));
+        this.#hostChecks.set(frame, view.getUint32(9));
         return this.#compare(frame);
       }
       case PING:
@@ -307,9 +350,10 @@ export class Netplay {
     }
   }
 
-  /** The host's machine came: the guest plays it from frame 0. */
+  /** The host's machine came: this player plays it from frame 0. */
   #landed(data: Uint8Array, view: DataView): void {
-    if (this.#role !== 'guest' || data.length < 3) return;
+    if (this.#role !== 'second' && this.#role !== 'watcher') return;
+    if (data.length < 3) return;
     const length = view.getUint16(1);
     let header: SyncHeader;
     try {
@@ -331,47 +375,36 @@ export class Netplay {
     this.log(`net: playing the host's machine, ${state.length} bytes`);
   }
 
-  /** What both machines came to at `frame`, once both have said: when they differ, the host, who hears it too, hands its machine over again. */
+  /** What this machine and the host's came to at `frame`, once both are known: one that differs asks for the host's again. */
   #compare(frame: number): void {
     const own = this.#ownChecks.get(frame);
-    const theirs = this.#theirChecks.get(frame);
-    if (own === undefined || theirs === undefined) return;
+    const host = this.#hostChecks.get(frame);
+    if (own === undefined || host === undefined) return;
     this.#ownChecks.delete(frame);
-    this.#theirChecks.delete(frame);
-    if (own === theirs) return;
-    this.log(`net: the machines differ at frame ${frame}; the host hands its over again`);
-    if (this.#role === 'host') this.#handOver = true;
+    this.#hostChecks.delete(frame);
+    if (own === host || this.#host === undefined) return;
+    this.log(`net: this machine differs from the host's at frame ${frame}; asking for it again`);
+    this.network.send(PORT, this.#host, PORT, new Uint8Array([ASK]));
   }
 
-  /** This player's buttons for the frames `from` to `to`, to the other player. */
-  #sendInput(from: number, to: number): void {
-    if (this.#peer === undefined) return;
-    const message = new Uint8Array(9 + 2 * (to - from + 1));
-    const view = new DataView(message.buffer);
-    message[0] = INPUT;
-    view.setUint32(1, this.#epoch);
-    view.setUint32(5, from);
-    for (let frame = from; frame <= to; frame++) view.setUint16(9 + 2 * (frame - from), this.#mine.get(frame) ?? 0);
-    this.network.send(PORT, this.#peer, PORT, message);
-  }
-
-  /** A guest without the host's machine asks for it, now and then. */
+  /** One without the host's machine asks for it, now and then. */
   #ask(): void {
     const now = performance.now();
-    if (this.#peer === undefined || now - this.#asked < ASK_MS) return;
+    if (this.#host === undefined || now - this.#asked < ASK_MS) return;
     this.#asked = now;
-    this.network.send(PORT, this.#peer, PORT, new Uint8Array([ASK]));
+    this.network.send(PORT, this.#host, PORT, new Uint8Array([ASK]));
   }
 
-  /** Ask how long a datagram takes there and back, now and then. */
+  /** Ask the other player how long a datagram takes there and back, now and then. */
   #ping(): void {
     const now = performance.now();
-    if (this.#peer === undefined || now - this.#pinged < PING_MS) return;
+    const other = this.#role === 'host' ? this.#second : this.#host;
+    if (other === undefined || now - this.#pinged < PING_MS) return;
     this.#pinged = now;
     const message = new Uint8Array(9);
     message[0] = PING;
     new DataView(message.buffer).setFloat64(1, now);
-    this.network.send(PORT, this.#peer, PORT, message);
+    this.network.send(PORT, other, PORT, message);
   }
 
   /** Send `whole` to `address`: in parts when it is longer than a datagram carries. */
@@ -387,14 +420,14 @@ export class Netplay {
     }
   }
 
-  /** Frames counted from 0 again: since a handing over, or a player coming or going. */
+  /** Frames counted from 0 again: since a handing over, or the players changing. */
   #reset(): void {
     this.#frame = 0;
     this.#sent = -1;
-    this.#mine.clear();
-    this.#theirs.clear();
+    this.#pads[0].clear();
+    this.#pads[1].clear();
     this.#ownChecks.clear();
-    this.#theirChecks.clear();
+    this.#hostChecks.clear();
     this.#waited = 0;
   }
 }

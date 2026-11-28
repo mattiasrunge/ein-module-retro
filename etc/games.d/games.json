@@ -8,6 +8,7 @@
     "modes": [{ "value": "together", "label": "Together" }],
     "maxPlayers": 2,
     "defaultPlayers": 2,
+    "watchers": 6,
     "transport": "relay"
   },
   "drops": [

@@ -183,7 +183,7 @@ const engine: Engine<RetroStart> = {
     const rate = core._ein_sample_rate();
     if (given.sampleRate && rate > 0) sound = new CoreSound(rate, given.sampleRate, Math.ceil(rate / fps * AHEAD));
     if (given.network) {
-      netplay = new Netplay(given.network, machine, fps, given.log, (label) => given.progress({ label }));
+      netplay = new Netplay(given.network, machine, fps, given.log, { progress: (label) => given.progress({ label }), status: given.status });
       const roster = given.network.relay;
       if (roster && roster.players.length > 1 && roster.host !== roster.you) {
         for (let frame = 0; frame < WARM_UP; frame++) core._ein_run();

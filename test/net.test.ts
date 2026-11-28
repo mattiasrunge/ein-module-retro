@@ -1,16 +1,17 @@
 /**
- * Two players' `Netplay` over a stand-in for the relay: alone, a frame runs on this player's
- * buttons; as another sits down and asks, the host hands over its machine and both run the same frames on
- * both players' buttons, the host's on the first pad; a frame waits for the other's buttons; machines
- * that differ are handed over again; and the other's going leaves the host alone.
+ * Players' `Netplay` ends over a stand-in for the relay: alone, a frame runs on this player's
+ * buttons; as others sit down and ask, the host hands everyone its machine and all run the same
+ * frames on both players' buttons, the host's on the first pad and the next player's on the
+ * second, while a third watches, sending none and waited for by nobody; each says who plays which
+ * pad; a machine that differs from the host's is handed over again; and a player leaving gives
+ * their pad to the one watching.
  */
 import { assert, assertEquals } from '@std/assert';
 import { EngineNetwork, type FromEngine } from '@games/engine';
-import { addressNumber, type RelayRoster } from '@games/net';
+import { addressNumber, BROADCAST_ADDRESS, type RelayRoster } from '@games/net';
 import { type Machine, Netplay } from '../ui/retro/net.ts';
 
-const HOST = '10.66.0.2';
-const GUEST = '10.66.0.3';
+const SEATS: Record<string, string> = { '10.66.0.2': 'anna', '10.66.0.3': 'bo', '10.66.0.4': 'cy' };
 
 /** A console as small as can be: its machine is a number each frame's pads change. */
 class Console implements Machine {
@@ -35,34 +36,32 @@ class Console implements Machine {
   }
 }
 
-/** A player: their network, whose datagrams `link` carries, their console and their end. */
-type Player = { address: string; network: EngineNetwork; console: Console; netplay: Netplay; lines: string[] };
+/** A player: their network, whose datagrams the relay carries, their console, their end, and what it said. */
+type Player = { address: string; network: EngineNetwork; console: Console; netplay: Netplay; lines: string[]; status: string[] };
 
-function player(address: string, link: (from: string, message: FromEngine) => void): Player {
-  const network = new EngineNetwork((message) => link(address, message), { you: address, host: address, players: [{ address, seat: address }] });
-  const console = new Console();
-  const lines: string[] = [];
-  return { address, network, console, netplay: new Netplay(network, console, 60, (line) => lines.push(line), () => undefined), lines };
-}
-
-/** Two players whose datagrams reach each other at once, as the relay passes them on. */
-function pair(): { host: Player; guest: Player; seat(): void; leave(): void } {
-  const players = new Map<string, Player>();
+/** Players whose datagrams reach each other at once, as the relay passes them on, to one or to everyone else; `seat` sits the given down, the first the host. */
+function relay(...addresses: string[]): { players: Player[]; seat(...seated: string[]): void } {
+  const players: Player[] = [];
   const link = (from: string, message: FromEngine) => {
     if (message.type !== 'net-send') return;
-    const to = [...players.values()].find((each) => addressNumber(each.address) === message.ip);
-    to?.network.deliver({ ip: addressNumber(from), port: message.from, to: message.to, data: message.data });
+    const to = message.ip === addressNumber(BROADCAST_ADDRESS)
+      ? players.filter((each) => each.address !== from)
+      : players.filter((each) => addressNumber(each.address) === message.ip);
+    for (const player of to) player.network.deliver({ ip: addressNumber(from), port: message.from, to: message.to, data: message.data });
   };
-  const host = player(HOST, link);
-  const guest = player(GUEST, link);
-  players.set(HOST, host).set(GUEST, guest);
-  const roster = (you: string): RelayRoster => ({ you, host: HOST, players: [{ address: HOST, seat: 'anna' }, { address: GUEST, seat: 'bo' }] });
-  return {
-    host,
-    guest,
-    seat: () => (host.network.heard(roster(HOST)), guest.network.heard(roster(GUEST))),
-    leave: () => host.network.heard({ you: HOST, host: HOST, players: [{ address: HOST, seat: 'anna' }] }),
+  for (const address of addresses) {
+    const network = new EngineNetwork((message) => link(address, message), { you: address, host: address, players: [{ address, seat: SEATS[address] }] });
+    const console = new Console();
+    const lines: string[] = [];
+    const status: string[] = [];
+    const say = { progress: () => undefined, status: (line: string) => void status.push(line) };
+    players.push({ address, network, console, netplay: new Netplay(network, console, 60, (line) => lines.push(line), say), lines, status });
+  }
+  const seat = (...seated: string[]) => {
+    const roster = (you: string): RelayRoster => ({ you, host: seated[0], players: [...seated].sort().map((address) => ({ address, seat: SEATS[address] })) });
+    for (const player of players) if (seated.includes(player.address)) player.network.heard(roster(player.address));
   };
+  return { players, seat };
 }
 
 /** A frame of `who`'s, with `held` their buttons: run when its end answers the pads. */
@@ -75,64 +74,77 @@ function frame(who: Player, held: number): [number, number] | undefined {
 }
 
 Deno.test('alone, a frame runs on this player’s buttons', () => {
-  const { host } = pair();
-  assertEquals(frame(host, 5), [5, 0]);
-  assertEquals(frame(host, 6), [6, 0]);
+  const { players: [anna] } = relay('10.66.0.2');
+  assertEquals(frame(anna, 5), [5, 0]);
+  assertEquals(frame(anna, 6), [6, 0]);
 });
 
-Deno.test('played together, both run the same frames on both players’ buttons, the host’s first', () => {
-  const { host, guest, seat } = pair();
-  frame(host, 1);
-  frame(host, 2);
-  seat();
-  // The host plays on alone until the other's game has started and asks for its machine.
-  assertEquals(frame(host, 3), [3, 0]);
-  // The guest plays once the host has handed over its machine, and the host once the guest's buttons come.
-  assertEquals(frame(guest, 0), undefined);
-  assertEquals(guest.netplay.waiting, true);
-  const handed = host.console.value;
-  assertEquals(frame(host, 0), undefined);
-  assertEquals(frame(guest, 0), [0, 0]);
-  assertEquals(guest.netplay.waiting, false);
-  assertEquals(frame(host, 0), [0, 0]);
-  assertEquals(guest.console.value, host.console.value);
-  assert(handed !== host.console.value);
-  assertEquals(guest.netplay.keeps, false);
-  assertEquals(host.netplay.keeps, true);
+Deno.test('played together, all run the same frames on both players’ buttons, and one watches', () => {
+  const { players: [anna, bo, cy], seat } = relay('10.66.0.2', '10.66.0.3', '10.66.0.4');
+  frame(anna, 1);
+  seat('10.66.0.2', '10.66.0.3', '10.66.0.4');
+  // The host plays on alone until the others' games have started and ask for its machine.
+  assertEquals(frame(anna, 3), [3, 0]);
+  assertEquals(frame(bo, 0), undefined);
+  assertEquals(frame(cy, 0), undefined);
+  // The host hands everyone its machine and waits for the second player's buttons; the others land it and play.
+  assertEquals(frame(anna, 0), undefined);
+  assertEquals(frame(bo, 0), [0, 0]);
+  assertEquals(frame(cy, 0), [0, 0]);
+  assertEquals(frame(anna, 0), [0, 0]);
+  // Each says who plays which pad, as they hear who is in the game.
+  assertEquals(anna.status.at(-1), 'Player 1: anna (you) · Player 2: bo · Watching: cy.');
+  assertEquals(bo.status.at(-1), 'Player 1: anna · Player 2: bo (you) · Watching: cy.');
+  assertEquals(cy.status.at(-1), 'Player 1: anna · Player 2: bo · Watching: cy (you).');
+  assertEquals(bo.console.value, anna.console.value);
+  assertEquals(cy.console.value, anna.console.value);
+  assertEquals([bo.netplay.keeps, cy.netplay.keeps, anna.netplay.keeps], [false, false, true]);
+  assertEquals([anna.netplay.loads, bo.netplay.loads, cy.netplay.loads], [true, false, false]);
 
-  const hostPads: [number, number][] = [];
-  const guestPads: [number, number][] = [];
+  const seen: Record<string, [number, number][]> = { anna: [], bo: [], cy: [] };
   for (let at = 0; at < 120; at++) {
-    const a = frame(host, at % 3);
-    const b = frame(guest, 8 + (at % 5));
-    if (a) hostPads.push(a);
-    if (b) guestPads.push(b);
+    for (const [who, held] of [[anna, at % 3], [bo, 8 + (at % 5)], [cy, 100]] as const) {
+      const pads = frame(who, held);
+      if (pads) seen[SEATS[who.address]].push(pads);
+    }
   }
-  assert(hostPads.length > 100);
-  const both = Math.min(hostPads.length, guestPads.length);
-  assertEquals(hostPads.slice(0, both), guestPads.slice(0, both));
-  // The host's buttons are the first pad's, the guest's the second's, past those sent before the loop.
-  assert(hostPads.slice(4).every(([first, second]) => first < 3 && second >= 8), JSON.stringify(hostPads.slice(0, 8)));
-  // Neither runs a frame the other's buttons for have not come for.
-  for (let at = 0; at < 30; at++) frame(host, 0);
-  assertEquals(frame(host, 0), undefined);
+  assert(seen.anna.length > 100 && seen.cy.length > 100);
+  const both = Math.min(seen.anna.length, seen.bo.length, seen.cy.length);
+  assertEquals(seen.bo.slice(0, both), seen.anna.slice(0, both));
+  assertEquals(seen.cy.slice(0, both), seen.anna.slice(0, both));
+  // The host's buttons are the first pad's, the second player's the second's, the watcher's nobody's.
+  assert(seen.anna.slice(4).every(([first, second]) => first < 3 && second >= 8 && second < 13), JSON.stringify(seen.anna.slice(0, 8)));
+  // The players wait for neither the watcher nor anyone who has not sent their buttons.
+  for (let at = 0; at < 30; at++) frame(anna, 0);
+  assertEquals(frame(anna, 0), undefined);
 });
 
-Deno.test('machines that differ are handed over again, and the other’s going leaves the host alone', () => {
-  const { host, guest, seat, leave } = pair();
-  seat();
-  for (let at = 0; at < 4; at++) {
-    frame(host, 1);
-    frame(guest, 2);
+Deno.test('a machine that differs is handed over again, and a player leaving gives their pad to the one watching', () => {
+  const { players: [anna, bo, cy], seat } = relay('10.66.0.2', '10.66.0.3', '10.66.0.4');
+  seat('10.66.0.2', '10.66.0.3', '10.66.0.4');
+  const round = (times: number) => {
+    for (let at = 0; at < times; at++) for (const who of [anna, bo, cy]) frame(who, at & 3);
+  };
+  round(4);
+  cy.console.value ^= 1;
+  round(700);
+  assertEquals(cy.lines.filter((line) => line.includes('differs')).length, 1, cy.lines.join('\n'));
+  assertEquals(bo.lines.filter((line) => line.includes('differs')).length, 0);
+
+  // Bo leaves: Cy plays the second pad, from the host's machine handed over again.
+  seat('10.66.0.2', '10.66.0.4');
+  round(3);
+  assertEquals(cy.status.at(-1), 'Player 1: anna · Player 2: cy (you).');
+  assertEquals(cy.lines.filter((line) => line.startsWith("net: playing the host's machine")).length, 3);
+  const played: [number, number][] = [];
+  for (let at = 0; at < 20; at++) {
+    frame(anna, 1);
+    const pads = frame(cy, 9);
+    if (pads) played.push(pads);
   }
-  guest.console.value ^= 1;
-  for (let at = 0; at < 700; at++) {
-    frame(host, at & 1);
-    frame(guest, 2);
-  }
-  // Once: handed over again, the machines are the same at the next look.
-  assertEquals(host.lines.filter((line) => line.includes('differ')).length, 1, host.lines.join('\n'));
-  assertEquals(guest.lines.filter((line) => line.startsWith("net: playing the host's machine")).length, 2);
-  leave();
-  assertEquals(frame(host, 4), [4, 0]);
+  assert(played.slice(-10).every(([first, second]) => first === 1 && second === 9), JSON.stringify(played));
+  // Cy leaves too: Anna plays alone.
+  seat('10.66.0.2');
+  assertEquals(frame(anna, 4), [4, 0]);
+  assertEquals(anna.status.at(-1), 'You are player 1; whoever joins next is player 2.');
 });
