@@ -1,4 +1,5 @@
 import type { KeptFiles } from '@games/adapter';
+import { keyLabel } from '@games/key-names';
 import { PAD } from './input.ts';
 
 /**
@@ -79,43 +80,5 @@ export function padButton(keys: Keys, code: string): number | undefined {
   return button && PAD[button];
 }
 
-/** A key's name short enough for a button: `X` for `KeyX`, `↑` for `ArrowUp`, `⏎` for Enter. */
-export function keyLabel(code: string): string {
-  const named: Record<string, string> = {
-    ArrowUp: '↑',
-    ArrowDown: '↓',
-    ArrowLeft: '←',
-    ArrowRight: '→',
-    Enter: '⏎',
-    NumpadEnter: '⏎',
-    Space: '␣',
-    ShiftLeft: '⇧',
-    ShiftRight: '⇧',
-    ControlLeft: 'Ctrl',
-    ControlRight: 'Ctrl',
-    AltLeft: 'Alt',
-    AltRight: 'Alt',
-    Backspace: '⌫',
-    Tab: '⇥',
-    Backquote: '`',
-    Minus: '-',
-    Equal: '=',
-    BracketLeft: '[',
-    BracketRight: ']',
-    Backslash: '\\',
-    Semicolon: ';',
-    Quote: "'",
-    Comma: ',',
-    Period: '.',
-    Slash: '/',
-  };
-  return named[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'N').slice(0, 4);
-}
-
-/** A key's name in full, for the button's tooltip: `right Shift` for `ShiftRight`. */
-export function keyName(code: string): string {
-  const side = /^(.+)(Left|Right)$/.exec(code);
-  if (side && !code.startsWith('Arrow')) return `${side[2].toLowerCase()} ${side[1] === 'Control' ? 'Ctrl' : side[1]}`;
-  if (code.startsWith('Arrow')) return `${code.slice(5).toLowerCase()} arrow`;
-  return code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'numpad ');
-}
+/** A key's name short enough for one of the pad's round buttons: as `keyLabel` names it, Space as `␣`. */
+export const buttonLabel = (code: string): string => code === 'Space' ? '␣' : keyLabel(code);

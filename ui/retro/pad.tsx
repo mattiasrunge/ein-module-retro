@@ -1,8 +1,9 @@
-import { Box, Group, Text, UnstyledButton } from '@mantine/core';
 import type { KeptFiles } from '@games/adapter';
-import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useState } from 'react';
+import { keyName } from '@games/key-names';
+import { PAD_WIDTH, PadDrawing, PickerLine, pickProps, useKeyPicker } from '@games/keyboard';
+import { type ReactNode, useCallback } from 'react';
 import type { Game } from '../../lib/api.ts';
-import { bindKey, type Button, DEFAULT_KEYS, keyLabel, keyName, keysIn, RESERVED, resetKeys } from './keys.ts';
+import { bindKey, type Button, buttonLabel, DEFAULT_KEYS, keysIn, RESERVED, resetKeys } from './keys.ts';
 import { buttonsOf, FACE_COLORS } from './retropad.ts';
 
 /**
@@ -27,7 +28,8 @@ type Shape =
 /** The pad: its body under the buttons, and its buttons. */
 type Pad = { body: ReactNode; buttons: Drawn[] };
 
-const VIEW = { width: 320, height: 124 };
+/** Whether a key can be a button's: none of `RESERVED`. */
+const takes = (code: string): boolean => !RESERVED.has(code);
 
 /** The d-pad's four arms around `x`,`y`, each a button of its own, and the hub they meet at. */
 function dpad(x: number, y: number, fill: string): { hub: ReactNode; arms: Drawn[] } {
@@ -97,7 +99,7 @@ function nameAt({ shape, button, side }: Drawn): { x: number; y: number; anchor:
   }
   if (shape.kind === 'pill') return { x: shape.x, y: shape.y + 22, anchor: 'middle' };
   if (shape.y < 10) {
-    return shape.x < VIEW.width / 2
+    return shape.x < PAD_WIDTH / 2
       ? { x: shape.x - 4, y: shape.y + shape.h / 2 + 3, anchor: 'end' }
       : { x: shape.x + shape.w + 4, y: shape.y + shape.h / 2 + 3, anchor: 'start' };
   }
@@ -112,7 +114,7 @@ function nameAt({ shape, button, side }: Drawn): { x: number; y: number; anchor:
 function PadButton({ drawn, code, waiting, absent, onPick }: { drawn: Drawn; code: string; waiting: boolean; absent: boolean; onPick?(): void }) {
   const { shape, button, name } = drawn;
   if (absent) return <AbsentButton shape={shape} />;
-  const label = waiting ? '?' : keyLabel(code);
+  const label = waiting ? '?' : buttonLabel(code);
   const ring = waiting ? 'var(--mantine-primary-color-filled)' : 'transparent';
   const centre = shape.kind === 'rect' ? { x: shape.x + shape.w / 2, y: shape.y + shape.h / 2 } : { x: shape.x, y: shape.y };
   const small = shape.kind !== 'round' && Math.min(shape.w, shape.h) < 18;
@@ -121,27 +123,13 @@ function PadButton({ drawn, code, waiting, absent, onPick }: { drawn: Drawn; cod
   const size = label.length > 2 ? 8 : label.length > 1 ? 10 : small ? (glyph ? 13 : 10) : glyph ? 16 : 13;
   const turn = shape.kind === 'pill' ? `rotate(${shape.angle} ${shape.x} ${shape.y})` : undefined;
   const at = nameAt(drawn);
-  const picks = onPick
-    ? {
-      role: 'button',
-      tabIndex: 0,
-      style: { cursor: 'pointer', outline: 'none' },
-      onClick: onPick,
-      onKeyDown: (event: ReactKeyboardEvent<SVGGElement>) => {
-        if (!waiting && (event.code === 'Enter' || event.code === 'Space')) {
-          event.preventDefault();
-          onPick();
-        }
-      },
-    }
-    : {};
   return (
-    <g data-retro-pad-button={button} aria-label={`${name}: ${keyName(code)}`} {...picks}>
+    <g data-retro-pad-button={button} aria-label={`${name}: ${keyName(code)}`} {...pickProps(onPick, waiting)}>
       <title>{onPick ? `${name}: ${keyName(code)}, click to change` : `${name}: ${keyName(code)}`}</title>
-      {shape.kind === 'round' && <circle className='retro-pad-shape' cx={shape.x} cy={shape.y} r={shape.r} fill={shape.fill} stroke={ring} strokeWidth={3} />}
+      {shape.kind === 'round' && <circle className='pad-shape' cx={shape.x} cy={shape.y} r={shape.r} fill={shape.fill} stroke={ring} strokeWidth={3} />}
       {shape.kind === 'pill' && (
         <rect
-          className='retro-pad-shape'
+          className='pad-shape'
           x={shape.x - shape.w / 2}
           y={shape.y - shape.h / 2}
           width={shape.w}
@@ -154,7 +142,7 @@ function PadButton({ drawn, code, waiting, absent, onPick }: { drawn: Drawn; cod
         />
       )}
       {shape.kind === 'rect' && (
-        <rect className='retro-pad-shape' x={shape.x} y={shape.y} width={shape.w} height={shape.h} rx={shape.rx} fill={shape.fill} stroke={ring} strokeWidth={3} />
+        <rect className='pad-shape' x={shape.x} y={shape.y} width={shape.w} height={shape.h} rx={shape.rx} fill={shape.fill} stroke={ring} strokeWidth={3} />
       )}
       <text
         x={centre.x}
@@ -208,73 +196,38 @@ function AbsentButton({ shape }: { shape: Shape }) {
  */
 export function KeyPad({ game, editable, kept }: { game: Game; editable: boolean; kept: KeptFiles }) {
   const keys = keysIn(kept);
-  const [waiting, setWaiting] = useState<Drawn>();
+  const onKey = useCallback((drawn: Drawn, code: string) => bindKey(kept, drawn.button, code), [kept]);
+  const [waiting, setWaiting] = useKeyPicker(onKey, takes);
   const named = buttonsOf(game);
   const pad = named && retropad();
-
-  useEffect(() => {
-    if (!waiting) return;
-    const onKey = (event: KeyboardEvent) => {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (event.code === 'Escape') return setWaiting(undefined);
-      if (RESERVED.has(event.code)) return;
-      setWaiting(undefined);
-      bindKey(kept, waiting.button, event.code);
-    };
-    const onDown = (event: MouseEvent) => {
-      if (!(event.target as Element).closest?.('[data-retro-pad-button]')) setWaiting(undefined);
-    };
-    globalThis.addEventListener('keydown', onKey, { capture: true });
-    globalThis.addEventListener('mousedown', onDown, { capture: true });
-    return () => {
-      globalThis.removeEventListener('keydown', onKey, { capture: true });
-      globalThis.removeEventListener('mousedown', onDown, { capture: true });
-    };
-  }, [waiting, kept]);
 
   if (!pad) return null;
   const changed = (Object.keys(DEFAULT_KEYS) as Button[]).some((button) => keys[button] !== DEFAULT_KEYS[button]);
   return (
-    <Box data-retro-pad style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-      <style>
-        {'[data-retro-pad-button][role=button]:hover .retro-pad-shape, [data-retro-pad-button][role=button]:focus-visible .retro-pad-shape { filter: brightness(1.35); }'}
-      </style>
-      <svg viewBox={`0 0 ${VIEW.width} ${VIEW.height}`} width='100%' style={{ display: 'block', overflow: 'visible', filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.45))' }}>
-        {pad.body}
-        {pad.buttons.map((drawn) => {
-          const name = named[drawn.button];
-          const own = name === undefined ? drawn : { ...drawn, name };
-          return (
-            <PadButton
-              key={drawn.button}
-              drawn={own}
-              code={keys[drawn.button]}
-              waiting={waiting?.button === drawn.button}
-              absent={name === undefined}
-              onPick={editable && name !== undefined ? () => setWaiting(own) : undefined}
-            />
-          );
-        })}
-      </svg>
-      {editable && (
-        <Group gap={8} wrap='nowrap' justify='center' style={{ minHeight: 18 }}>
-          <Text
-            size='xs'
-            c={waiting ? 'white' : 'gray.3'}
-            fw={waiting ? 600 : undefined}
-            style={{ whiteSpace: 'nowrap', textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}
-            data-retro-pad-hint
-          >
-            {waiting ? `Press the key for ${waiting.name}. Escape keeps ${keyName(keys[waiting.button])}.` : 'Click a button to change its key'}
-          </Text>
-          {changed && !waiting && (
-            <UnstyledButton onClick={() => resetKeys(kept)} data-retro-pad-reset>
-              <Text size='xs' c='blue.3' td='underline'>Reset</Text>
-            </UnstyledButton>
-          )}
-        </Group>
+    <PadDrawing
+      below={editable && (
+        <PickerLine
+          {...waiting ? { waiting: { name: waiting.name, keeps: keyName(keys[waiting.button]) } } : {}}
+          idle='Click a button to change its key'
+          {...changed ? { onReset: () => resetKeys(kept) } : {}}
+        />
       )}
-    </Box>
+    >
+      {pad.body}
+      {pad.buttons.map((drawn) => {
+        const name = named[drawn.button];
+        const own = name === undefined ? drawn : { ...drawn, name };
+        return (
+          <PadButton
+            key={drawn.button}
+            drawn={own}
+            code={keys[drawn.button]}
+            waiting={waiting?.button === drawn.button}
+            absent={name === undefined}
+            {...editable && name !== undefined ? { onPick: () => setWaiting(own) } : {}}
+          />
+        );
+      })}
+    </PadDrawing>
   );
 }
