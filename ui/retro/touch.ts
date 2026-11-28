@@ -32,9 +32,9 @@ export const touch: GameTouch<Game> = {
     const pill = (id: string, x: number, y: number, size: number, key: string, label: string): TouchControl => ({ kind: 'button', id, x, y, size, key, label, shape: 'pill' });
     const left: TouchControl[] = [
       { kind: 'dpad', id: 'dpad', x: 50, y: 96, size: 84, keys: { up: keys.UP, down: keys.DOWN, left: keys.LEFT, right: keys.RIGHT } },
-      ...(has('SELECT') ? [pill('select', 50, 160, 36, keys.SELECT, named.SELECT!)] : []),
+      ...(has('SELECT') ? [pill('select', 50, 158, 50, keys.SELECT, named.SELECT!)] : []),
       ...(has('L') ? [pill('l', 50, 20, 48, keys.L, named.L!)] : []),
-      pill('save', 50, 188, 30, 'F2', 'Save'),
+      pill('save', 50, 186, 44, 'F2', 'Save'),
     ];
     const right: TouchControl[] = [
       ...FACES.filter(({ button }) => has(button)).map(({ button, x, y }): TouchControl => ({
@@ -47,9 +47,9 @@ export const touch: GameTouch<Game> = {
         label: named[button]!,
         color: FACE_COLORS[button]?.fill,
       })),
-      ...(has('START') ? [pill('start', 50, 160, 36, keys.START, named.START!)] : []),
+      ...(has('START') ? [pill('start', 50, 158, 50, keys.START, named.START!)] : []),
       ...(has('R') ? [pill('r', 50, 20, 48, keys.R, named.R!)] : []),
-      pill('load', 50, 188, 30, 'F4', 'Load'),
+      pill('load', 50, 186, 44, 'F4', 'Load'),
     ];
     return { left, right };
   },
