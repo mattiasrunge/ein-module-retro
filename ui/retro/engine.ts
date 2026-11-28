@@ -9,6 +9,7 @@ import { systemById } from '../../lib/systems.ts';
 import { gamepads } from './input.ts';
 import { KEYS_FILE, keysOf, padButton } from './keys.ts';
 import { LOAD_STATE, type Pads, type RetroStart, SAVE_STATE, SAVES } from './start.ts';
+import { heardCartridge } from './touch.ts';
 
 /** Where the module's built cores sit in EiN's tree. */
 const ASSETS = '/usr/modules/retro/assets';
@@ -32,6 +33,7 @@ const STATE_KEYS: Record<string, number> = { F2: SAVE_STATE, F4: LOAD_STATE };
  */
 export async function startRetro({ game, kept, demo, ...options }: StartOptions<Game>): Promise<RunningGame> {
   const rom = await romOf(game, await fetchFile(game.path));
+  heardCartridge(game, rom.data);
   // The player's keys, which the Keys dialog may change while the game runs (`changed`).
   let keys = keysOf(textOf(kept.find((file) => file.name === KEYS_FILE)));
   const stem = rom.name.replace(/\.[^.]+$/, '');

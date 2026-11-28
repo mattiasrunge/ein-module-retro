@@ -116,6 +116,12 @@ left, the console's buttons with Start under them on the right, the Super NES's
 shoulders above, and **Save** and **Load** at the foot, as **F2** and **F4**.
 Each presses the player's key of its button. Play shows the game fullscreen in
 landscape, turning the phone on its side starts it, and Back pauses it.
+A Mega Drive game whose cartridge header says it is for the three-button pad
+(I/O support at 0x190 with `J` and without `6`, read as the game starts) gets
+A, B, C and Start only. Each control has an id, the joypad button's name
+(`a`, `start`, `dpad`, `save`), by which a game's layout, kept for everyone in
+`<rom>/.touch.json`, hides, moves, sizes and names it (**Edit controls** on the
+paused game).
 
 What a player keeps of a game is in their home, `~/.retro/<game>/`, named after
 the game's file as RetroArch names it:
