@@ -4,6 +4,7 @@ import type { GameAdapter } from '@games/adapter';
 import type { Game } from '../lib/api.ts';
 import { startRetro } from './retro/engine.ts';
 import { hasPad, KeyPad } from './retro/pad.tsx';
+import { touch } from './retro/touch.ts';
 
 /** The files a player keeps of a game, in their saves folder of it: the cartridge's battery-backed memory (`.srm`) and the machine saved (`.state`). */
 const KEPT = /\.(srm|state)$/;
@@ -26,6 +27,8 @@ export const adapter: GameAdapter<Game> = {
       { key: 'F4', icon: 'history', label: 'Load state' },
     ],
   },
+  // On a touch screen, the console's pad beside the game.
+  touch,
   kept: { pattern: KEPT, depth: 0 },
   // The consoles drew for a 4:3 television, whatever their pixels.
   frame: { width: 640, height: 480 },

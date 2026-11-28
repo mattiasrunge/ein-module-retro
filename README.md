@@ -110,6 +110,13 @@ where the Super NES pad has them. The page reads the gamepads at each animation
 frame, since a worker cannot, and posts their buttons to the worker when they
 change.
 
+On a phone or a tablet the console's pad is drawn beside the game (`ui/retro/touch.ts`,
+the games module's `GameAdapter.touch`): the d-pad with Select under it on the
+left, the console's buttons with Start under them on the right, the Super NES's
+shoulders above, and **Save** and **Load** at the foot, as **F2** and **F4**.
+Each presses the player's key of its button. Play shows the game fullscreen in
+landscape, turning the phone on its side starts it, and Back pauses it.
+
 What a player keeps of a game is in their home, `~/.retro/<game>/`, named after
 the game's file as RetroArch names it:
 

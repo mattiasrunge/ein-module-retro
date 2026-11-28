@@ -97,6 +97,9 @@ export function padButton(code: string): number | undefined {
   return button && PAD[button];
 }
 
+/** The player's keys now. */
+export const currentKeys = (): Keys => keys;
+
 /** The player's keys, rendering again as they change. */
 export const useKeys = (): Keys => useSyncExternalStore((listener) => (listeners.add(listener), () => listeners.delete(listener)), () => keys);
 
