@@ -20,11 +20,11 @@
  * machine comes to (`CHECK`), and whoever's differs asks for it again. When the players change, a
  * player leaving or one watching taking their pad, everyone counts from the host's machine again.
  *
- * Everything goes as datagrams on `PORT`, each one message whose first byte says what it is; the
- * relay's link loses nothing and keeps the order, so nothing is acknowledged or sent again, and a
- * message longer than a datagram goes in parts (`PART`), one after the other.
+ * Everything goes as messages on `PORT` (the games module's `RelayMessages`, a long one in parts),
+ * each one whose first byte says what it is; the relay's link loses nothing and keeps the order, so
+ * nothing is acknowledged or sent again.
  */
-import type { EngineNetwork } from '@games/engine';
+import { type EngineNetwork, RelayMessages } from '@games/engine';
 import { addressNumber, BROADCAST_ADDRESS, type RelayRoster } from '@games/net';
 import type { Pads } from './start.ts';
 
@@ -34,7 +34,6 @@ const PORT = 7001;
 /** What a datagram is, by its first byte. */
 const INPUT = 1;
 const SYNC = 2;
-const PART = 3;
 const CHECK = 4;
 const PING = 5;
 const PONG = 6;
@@ -42,9 +41,6 @@ const ASK = 7;
 
 /** Every other player in the game. */
 const EVERYONE = addressNumber(BROADCAST_ADDRESS);
-
-/** The longest message a datagram carries whole, less than a relayed frame's room. */
-const DATAGRAM = 60_000;
 
 /** The fewest and the most frames a player's buttons are sent ahead of being played. */
 const MIN_DELAY = 2;
@@ -119,8 +115,8 @@ export class Netplay {
   readonly #hostChecks = new Map<number, number>();
   /** The host hands its machine over at its next step. */
   #handOver = false;
-  /** The parts of a long message from each address, until its last. */
-  readonly #parts = new Map<number, Uint8Array[]>();
+  /** The messages on the module's port, a long one in parts. */
+  readonly #messages: RelayMessages;
   /** How many frames waited for the players' buttons since the last line said so. */
   #waited = 0;
 
@@ -132,7 +128,7 @@ export class Netplay {
     /** Say what the player waits for before the game shows, and who plays which pad while it runs. */
     private readonly say: { progress(label: string): void; status(line: string): void },
   ) {
-    network.open(PORT);
+    this.#messages = new RelayMessages(network, PORT);
   }
 
   /** Whether the cartridge's battery-backed memory is this player's to keep: never once they played the host's. */
@@ -157,7 +153,7 @@ export class Netplay {
   step(held: number): Pads | undefined {
     const roster = this.network.relay;
     if (roster) this.#follow(roster);
-    for (let datagram = this.network.recv(PORT); datagram; datagram = this.network.recv(PORT)) this.#heard(datagram.ip, datagram.data);
+    this.#messages.receive((address, message) => this.#heard(address, message));
     if (this.#role === 'host' && this.#handOver) this.#hand();
     if (this.#role === 'alone' || (this.#role === 'host' && !this.#synced)) return [held, 0];
     if (!this.#synced) {
@@ -196,7 +192,7 @@ export class Netplay {
     view.setUint32(1, this.#epoch);
     view.setUint32(5, frame);
     view.setUint32(9, value);
-    this.network.send(PORT, EVERYONE, PORT, message);
+    this.#messages.send(EVERYONE, message);
   }
 
   /** A player's own buttons, `delay` frames ahead of the frame that plays them, to everyone; and how long a datagram takes to the other player and back. */
@@ -214,7 +210,7 @@ export class Netplay {
       this.#pads[pad].set(frame, held);
       view.setUint16(9 + 2 * (frame - from), held);
     }
-    this.network.send(PORT, EVERYONE, PORT, message);
+    this.#messages.send(EVERYONE, message);
     this.#sent = ahead;
   }
 
@@ -289,29 +285,12 @@ export class Netplay {
     whole.set(state, 3 + header.length);
     whole.set(sram, 3 + header.length + state.length);
     this.log(`net: handing over the machine to ${this.#others.size}, ${state.length} bytes and ${sram.length} of the cartridge's`);
-    this.#post(EVERYONE, whole);
+    this.#messages.send(EVERYONE, whole);
   }
 
-  /** A datagram came from `address`. */
+  /** A message came from `address`. */
   #heard(address: number, data: Uint8Array): void {
-    if (data.length === 0 || !this.#others.has(address)) return;
-    if (data[0] === PART) {
-      const parts = this.#parts.get(address) ?? [];
-      parts.push(data.slice(2));
-      if (data[1] === 0) {
-        this.#parts.set(address, parts);
-        return;
-      }
-      this.#parts.delete(address);
-      const whole = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
-      let at = 0;
-      for (const part of parts) {
-        whole.set(part, at);
-        at += part.length;
-      }
-      this.#heard(address, whole);
-      return;
-    }
+    if (!this.#others.has(address)) return;
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     switch (data[0]) {
       case SYNC:
@@ -332,7 +311,7 @@ export class Netplay {
       }
       case PING:
         data[0] = PONG;
-        return this.network.send(PORT, address, PORT, data);
+        return this.#messages.send(address, data);
       case PONG: {
         if (data.length < 9) return;
         this.#roundTrips.push(performance.now() - view.getFloat64(1));
@@ -384,7 +363,7 @@ export class Netplay {
     this.#hostChecks.delete(frame);
     if (own === host || this.#host === undefined) return;
     this.log(`net: this machine differs from the host's at frame ${frame}; asking for it again`);
-    this.network.send(PORT, this.#host, PORT, new Uint8Array([ASK]));
+    this.#messages.send(this.#host, new Uint8Array([ASK]));
   }
 
   /** One without the host's machine asks for it, now and then. */
@@ -392,7 +371,7 @@ export class Netplay {
     const now = performance.now();
     if (this.#host === undefined || now - this.#asked < ASK_MS) return;
     this.#asked = now;
-    this.network.send(PORT, this.#host, PORT, new Uint8Array([ASK]));
+    this.#messages.send(this.#host, new Uint8Array([ASK]));
   }
 
   /** Ask the other player how long a datagram takes there and back, now and then. */
@@ -404,20 +383,7 @@ export class Netplay {
     const message = new Uint8Array(9);
     message[0] = PING;
     new DataView(message.buffer).setFloat64(1, now);
-    this.network.send(PORT, other, PORT, message);
-  }
-
-  /** Send `whole` to `address`: in parts when it is longer than a datagram carries. */
-  #post(address: number, whole: Uint8Array): void {
-    if (whole.length <= DATAGRAM) return this.network.send(PORT, address, PORT, whole);
-    for (let at = 0; at < whole.length; at += DATAGRAM) {
-      const part = whole.subarray(at, at + DATAGRAM);
-      const datagram = new Uint8Array(2 + part.length);
-      datagram[0] = PART;
-      datagram[1] = at + DATAGRAM >= whole.length ? 1 : 0;
-      datagram.set(part, 2);
-      this.network.send(PORT, address, PORT, datagram);
-    }
+    this.#messages.send(other, message);
   }
 
   /** Frames counted from 0 again: since a handing over, or the players changing. */
