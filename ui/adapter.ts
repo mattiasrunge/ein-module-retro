@@ -3,7 +3,8 @@ import { execCommand } from '@ein/ui/signals';
 import type { GameAdapter } from '@games/adapter';
 import type { Game } from '../lib/api.ts';
 import { startRetro } from './retro/engine.ts';
-import { hasPad, KeyPad } from './retro/pad.tsx';
+import { KeyPad } from './retro/pad.tsx';
+import { hasPad } from './retro/retropad.ts';
 import { touch } from './retro/touch.ts';
 
 /**

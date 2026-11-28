@@ -95,30 +95,38 @@ drawn for a 4:3 television. Its sound, played at the console's own rate, is
 resampled to the page's, a little faster or slower to keep a few frames' worth
 waiting, so it keeps in step with the game without gaps.
 
-Where a keyboard plays, the game's page shows the console's pad in the middle of
+Every console is played with libretro's RetroPad, and every game's page draws
+it the same (`ui/retro/retropad.ts`): the d-pad, the four face buttons in the
+Super Famicom's colours (A red on the right, B yellow at the bottom, X blue at
+the top, Y green on the left), L and R, Select and Start. Each button is named
+as the game's console names it: the NES's B and A, the Master System's 1 and 2
+on B and A and Pause on Start, the Mega Drive's A, B and C on Y, B and A, its
+Y on X, X and Z on the shoulders and Mode on Select. A button the console's pad
+does not have is drawn dim, without a key.
+
+Where a keyboard plays, the game's page shows the pad in the middle of
 its header with the player's key on each button, beside **F2**, **F4** and
 **F11** for fullscreen. **Keys** under the header's **⋮** opens the pad in a
 dialog: a click on a button and then a key gives the button that key, a button
 that had the key takes the old one, and **Reset** goes back to RetroArch's keys
 (the arrows are the pad, X and Z its A and B, S and A its X and Y, Q and W its
 shoulder buttons, Enter Start and right Shift Select). The keys are the
-player's, in `~/.retro/keys.json`, for every game. Each pad has its console's
-buttons by their own names: on the Mega Drive, A, B and C are the joypad's Y, B
-and A. A gamepad plays too, the
+player's, in `~/.retro/keys.json`, for every game. A gamepad plays too, the
 browser's first for the first player and its second for the second, its buttons
 where the Super NES pad has them. The page reads the gamepads at each animation
 frame, since a worker cannot, and posts their buttons to the worker when they
 change.
 
-On a phone or a tablet the console's pad is drawn beside the game (`ui/retro/touch.ts`,
-the games module's `GameAdapter.touch`): the d-pad with Select under it on the
-left, the console's buttons with Start under them on the right, the Super NES's
-shoulders above, and **Save** and **Load** at the foot, as **F2** and **F4**.
+On a phone or a tablet the same RetroPad is drawn beside the game (`ui/retro/touch.ts`,
+the games module's `GameAdapter.touch`): the d-pad with Select under it and L
+over it on the left, the face buttons in their diamond and colours with Start
+under them and R over them on the right, and **Save** and **Load** at the foot,
+as **F2** and **F4**; only the buttons the console has, by its names.
 Each presses the player's key of its button. Play shows the game fullscreen in
 landscape, turning the phone on its side starts it, and Back pauses it.
 A Mega Drive game whose cartridge header says it is for the three-button pad
-(I/O support at 0x190 with `J` and without `6`, read as the game starts) gets
-A, B, C and Start only. Each control has an id, the joypad button's name
+(I/O support at 0x190 with `J` and without `6`, read as the game starts) has
+A, B, C and Start only, on the header's pad too once it has started. Each control has an id, the joypad button's name
 (`a`, `start`, `dpad`, `save`), by which a game's layout, kept for everyone in
 `<rom>/.touch.json`, hides, moves, sizes and names it (**Edit controls** on the
 paused game).
@@ -176,7 +184,8 @@ When everyone else leaves, the one left plays on alone.
 | `lib/rom.ts`                                    | A game's own file out of its file, zipped or not.                                                                                |
 | `lib/covers.ts`, `lib/capture-worker.ts`        | Runs a game in a worker of its own and keeps its most colourful frame as its picture.                                            |
 | `ui/adapter.ts`                                 | The games module's adapter: the pad, F2 and F4, what is kept, and a game listed by its file for a share link.                    |
-| `ui/retro/pad.tsx`                              | Each console's pad drawn with the player's keys, to look at in the header and to change in the Keys dialog.                      |
+| `ui/retro/retropad.ts`                          | The RetroPad: its colours, each console's buttons by their names, a three-button Mega Drive game.                                |
+| `ui/retro/pad.tsx`                              | The RetroPad drawn with the player's keys, to look at in the header and to change in the Keys dialog.                            |
 | `ui/retro/keys.ts`                              | The player's keys: RetroArch's, else theirs from `~/.retro/keys.json`.                                                           |
 | `ui/retro/engine.ts`                            | Starts a game in the engine worker: its file, out of its archive, and the player's saves.                                        |
 | `ui/retro/engine-worker.ts`                     | The engine worker: loads the core and the game, runs its frames on time, keeps its saves.                                        |

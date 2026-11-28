@@ -9,7 +9,7 @@ import { systemById } from '../../lib/systems.ts';
 import { gamepads } from './input.ts';
 import { KEYS_FILE, keysOf, padButton } from './keys.ts';
 import { LOAD_STATE, type Pads, type RetroStart, SAVE_STATE, SAVES } from './start.ts';
-import { heardCartridge } from './touch.ts';
+import { heardCartridge } from './retropad.ts';
 
 /** Where the module's built cores sit in EiN's tree. */
 const ASSETS = '/usr/modules/retro/assets';
