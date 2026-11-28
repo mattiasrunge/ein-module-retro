@@ -1,8 +1,8 @@
 import { Box, Group, Text, UnstyledButton } from '@mantine/core';
-import { notify } from '@ein/ui/signals';
+import type { KeptFiles } from '@games/adapter';
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useState } from 'react';
 import type { Game } from '../../lib/api.ts';
-import { bindKey, type Button, DEFAULT_KEYS, keyLabel, keyName, loadKeys, RESERVED, resetKeys, useKeys } from './keys.ts';
+import { bindKey, type Button, DEFAULT_KEYS, keyLabel, keyName, keysIn, RESERVED, resetKeys } from './keys.ts';
 
 /**
  * The console's controller, drawn with the player's key on each of its buttons: a click on a button
@@ -248,22 +248,17 @@ function PadButton({ drawn, code, waiting, onPick }: { drawn: Drawn; code: strin
   );
 }
 
-/** A notice of what failed and why, for a `.catch`. */
-const failed = (what: string) => (error: unknown) => notify({ message: `${what}: ${error instanceof Error ? error.message : String(error)}`, color: 'red' });
-
 /**
  * The pad of `game`'s console with the player's keys on it. An `editable` one has under it what a
  * click does: the line says which key a waiting button is to get, and Reset goes back to RetroArch's
  * keys once any differ. While a button waits the next key is its own, kept from the game and the
  * page; Escape lets go.
  */
-export function KeyPad({ game, editable }: { game: Game; editable: boolean }) {
+export function KeyPad({ game, editable, kept }: { game: Game; editable: boolean; kept: KeptFiles }) {
   const family = game.family;
-  const keys = useKeys();
+  const keys = keysIn(kept);
   const [waiting, setWaiting] = useState<Drawn>();
   const pad = PADS[family]?.();
-
-  useEffect(() => void loadKeys(), []);
 
   useEffect(() => {
     if (!waiting) return;
@@ -273,7 +268,7 @@ export function KeyPad({ game, editable }: { game: Game; editable: boolean }) {
       if (event.code === 'Escape') return setWaiting(undefined);
       if (RESERVED.has(event.code)) return;
       setWaiting(undefined);
-      bindKey(waiting.button, event.code).catch(failed('The key was not kept'));
+      bindKey(kept, waiting.button, event.code);
     };
     const onDown = (event: MouseEvent) => {
       if (!(event.target as Element).closest?.('[data-retro-pad-button]')) setWaiting(undefined);
@@ -284,7 +279,7 @@ export function KeyPad({ game, editable }: { game: Game; editable: boolean }) {
       globalThis.removeEventListener('keydown', onKey, { capture: true });
       globalThis.removeEventListener('mousedown', onDown, { capture: true });
     };
-  }, [waiting]);
+  }, [waiting, kept]);
 
   if (!pad) return null;
   const changed = (Object.keys(DEFAULT_KEYS) as Button[]).some((button) => keys[button] !== DEFAULT_KEYS[button]);
@@ -317,7 +312,7 @@ export function KeyPad({ game, editable }: { game: Game; editable: boolean }) {
             {waiting ? `Press the key for ${waiting.name}. Escape keeps ${keyName(keys[waiting.button])}.` : 'Click a button to change its key'}
           </Text>
           {changed && !waiting && (
-            <UnstyledButton onClick={() => resetKeys().catch(failed('The keys were not reset'))} data-retro-pad-reset>
+            <UnstyledButton onClick={() => resetKeys(kept)} data-retro-pad-reset>
               <Text size='xs' c='blue.3' td='underline'>Reset</Text>
             </UnstyledButton>
           )}

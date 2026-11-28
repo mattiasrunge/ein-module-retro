@@ -1,13 +1,11 @@
-import { homePath } from '@ein/paths';
-import { fileUrl, shq } from '@ein/ui/lib';
-import { currentUser, execCommand } from '@ein/ui/signals';
-import { useSyncExternalStore } from 'react';
+import type { KeptFiles } from '@games/adapter';
 import { PAD } from './input.ts';
 
 /**
  * The keys the first player's joypad is played with: a `KeyboardEvent.code` for each of libretro's
  * joypad buttons. RetroArch's are everyone's to begin with; a player who changes them keeps theirs
- * in `~/.retro/keys.json`, by the buttons' names (`{ "a": "KeyX", … }`), for every game they play.
+ * among their kept files, in `~/.retro/keys.json`, by the buttons' names (`{ "a": "KeyX", … }`), one
+ * mapping for every console and every game they play.
  */
 
 /** A joypad button's name, as `PAD` and the keys' file call it, lower case there. */
@@ -35,73 +33,51 @@ export const DEFAULT_KEYS: Keys = {
 /** The keys that are never a button's: those saving and loading the machine, fullscreen, and Escape, which lets go of a change. */
 export const RESERVED = new Set(['F2', 'F4', 'F11', 'Escape']);
 
-let keys: Keys = DEFAULT_KEYS;
-let loading: Promise<Keys> | undefined;
-const listeners = new Set<() => void>();
+/** The file the player's keys are kept in among their kept files, once for every game (the adapter's `kept.shared`). */
+export const KEYS_FILE = 'keys.json';
 
-const set = (next: Keys) => {
-  keys = next;
-  listeners.forEach((listener) => listener());
-};
-
-/** Where the signed-in player keeps their keys. */
-const keysPath = (): string | undefined => {
-  const username = currentUser.value?.username;
-  return username ? `${homePath(username)}/.retro/keys.json` : undefined;
-};
-
-/** Read the player's keys, once a page: theirs over RetroArch's, a button their file leaves out keeping its own. */
-export function loadKeys(): Promise<Keys> {
-  loading ??= (async () => {
-    const path = keysPath();
-    const response = path ? await fetch(fileUrl(path)).catch(() => undefined) : undefined;
-    if (!response?.ok) return keys;
-    const saved = await response.json().catch(() => ({})) as Record<string, unknown>;
-    const next = { ...DEFAULT_KEYS };
-    for (const button of Object.keys(next) as Button[]) {
-      const code = saved[button.toLowerCase()];
-      if (typeof code === 'string' && !RESERVED.has(code)) next[button] = code;
-    }
-    set(next);
-    return next;
-  })();
-  return loading;
+/** The player's keys in `text`, their keys file: theirs over RetroArch's, a button their file leaves out keeping its own. */
+export function keysOf(text: string | null | undefined): Keys {
+  const keys = { ...DEFAULT_KEYS };
+  let saved: Record<string, unknown> = {};
+  try {
+    saved = text ? JSON.parse(text) : {};
+  } catch {
+    // A file that is not JSON has no keys of the player's.
+  }
+  for (const button of Object.keys(keys) as Button[]) {
+    const code = saved[button.toLowerCase()];
+    if (typeof code === 'string' && !RESERVED.has(code)) keys[button] = code;
+  }
+  return keys;
 }
 
-/** Keep `next` as the player's keys, from now on in the game running too. */
-async function saveKeys(next: Keys): Promise<void> {
-  set(next);
-  const path = keysPath();
-  if (!path) return;
-  const body = JSON.stringify(Object.fromEntries(Object.entries(next).map(([button, code]) => [button.toLowerCase(), code])), null, 2) + '\n';
-  await execCommand(`mkdir -p ${shq(path.slice(0, path.lastIndexOf('/')))}`);
-  const response = await fetch(fileUrl(path), { method: 'PUT', body });
-  if (!response.ok) throw new Error(`${path}: ${response.status} ${response.statusText}`);
+/** The player's keys among `kept`. */
+export const keysIn = (kept: KeptFiles): Keys => keysOf(kept.text(KEYS_FILE));
+
+/** Keep `keys` as the player's keys among `kept`, from now on in the game running too; nothing while the files are read. */
+function keepKeys(kept: KeptFiles, keys: Keys): void {
+  if (!kept.read) return;
+  kept.write(KEYS_FILE, JSON.stringify(Object.fromEntries(Object.entries(keys).map(([button, code]) => [button.toLowerCase(), code])), null, 2) + '\n');
 }
 
 /** Give `button` the key `code`. A button that had that key takes `button`'s old one, so no key is two buttons and no button is left without. */
-export function bindKey(button: Button, code: string): Promise<void> {
-  const next = { ...keys };
+export function bindKey(kept: KeptFiles, button: Button, code: string): void {
+  const next = keysIn(kept);
   const other = (Object.keys(next) as Button[]).find((each) => each !== button && next[each] === code);
   if (other) next[other] = next[button];
   next[button] = code;
-  return saveKeys(next);
+  keepKeys(kept, next);
 }
 
 /** Back to RetroArch's keys. */
-export const resetKeys = (): Promise<void> => saveKeys(DEFAULT_KEYS);
+export const resetKeys = (kept: KeptFiles): void => keepKeys(kept, DEFAULT_KEYS);
 
-/** The joypad button a `KeyboardEvent.code` presses, by libretro's number; undefined for a key that is none. */
-export function padButton(code: string): number | undefined {
+/** The joypad button a `KeyboardEvent.code` presses with `keys`, by libretro's number; undefined for a key that is none. */
+export function padButton(keys: Keys, code: string): number | undefined {
   const button = (Object.keys(keys) as Button[]).find((each) => keys[each] === code);
   return button && PAD[button];
 }
-
-/** The player's keys now. */
-export const currentKeys = (): Keys => keys;
-
-/** The player's keys, rendering again as they change. */
-export const useKeys = (): Keys => useSyncExternalStore((listener) => (listeners.add(listener), () => listeners.delete(listener)), () => keys);
 
 /** A key's name short enough for a button: `X` for `KeyX`, `↑` for `ArrowUp`, `⏎` for Enter. */
 export function keyLabel(code: string): string {

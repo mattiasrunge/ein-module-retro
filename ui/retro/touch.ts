@@ -1,6 +1,6 @@
 import type { GameTouch, TouchControl } from '@games/adapter';
 import type { Game } from '../../lib/api.ts';
-import { type Button, currentKeys } from './keys.ts';
+import { type Button, keysIn } from './keys.ts';
 
 /**
  * Each console's pad on a touch screen, beside the game: the d-pad on the left with Select under it
@@ -65,9 +65,9 @@ const LAYOUTS: Record<string, Layout> = {
 /** The consoles' pads on a touch screen, for the games page (`GameAdapter.touch`). */
 export const touch: GameTouch<Game> = {
   has: (game) => game.family in LAYOUTS,
-  controls(game) {
+  controls(game, kept) {
     const layout = LAYOUTS[game.family];
-    const keys = currentKeys();
+    const keys = keysIn(kept);
     const pill = (x: number, y: number, size: number, key: string, label: string): TouchControl => ({ kind: 'button', x, y, size, key, label, shape: 'pill' });
     const left: TouchControl[] = [
       { kind: 'dpad', x: 50, y: 96, size: 84, keys: { up: keys.UP, down: keys.DOWN, left: keys.LEFT, right: keys.RIGHT } },

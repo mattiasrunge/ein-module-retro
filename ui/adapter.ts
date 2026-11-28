@@ -6,8 +6,13 @@ import { startRetro } from './retro/engine.ts';
 import { hasPad, KeyPad } from './retro/pad.tsx';
 import { touch } from './retro/touch.ts';
 
-/** The files a player keeps of a game, in their saves folder of it: the cartridge's battery-backed memory (`.srm`) and the machine saved (`.state`). */
-const KEPT = /\.(srm|state)$/;
+/**
+ * The files a player keeps of a game, in their saves folder of it: the cartridge's battery-backed
+ * memory (`.srm`) and the machine saved (`.state`); and their keys (`KEYS_FILE`), once for every
+ * game, in the module's folder above.
+ */
+const KEPT = /^(.+\.(srm|state)|keys\.json)$/;
+const SHARED = /^keys\.json$/;
 
 /** The consoles' games on the games module's page for a game and its dashboard card. */
 export const adapter: GameAdapter<Game> = {
@@ -29,7 +34,7 @@ export const adapter: GameAdapter<Game> = {
   },
   // On a touch screen, the console's pad beside the game.
   touch,
-  kept: { pattern: KEPT, depth: 0 },
+  kept: { pattern: KEPT, depth: 0, shared: SHARED },
   // The consoles drew for a 4:3 television, whatever their pixels.
   frame: { width: 640, height: 480 },
 };
