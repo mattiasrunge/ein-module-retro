@@ -3,9 +3,9 @@
   "version": "0.2.0",
   "description": "Console games in EiN: the NES, the Super NES, the Mega Drive and the Master System, on libretro cores built to WebAssembly, played on the Games page",
   "license": "MIT AND GPL-2.0-or-later AND LicenseRef-Snes9x AND LicenseRef-GenesisPlusGX",
-  "coreApi": "^0.15.77",
+  "coreApi": "^0.15.79",
   "dependencies": {
-    "games": "^0.1.2-dev.2"
+    "games": "^0.1.3-dev.17"
   },
   "exports": {
     "./api": "./lib/api.ts"

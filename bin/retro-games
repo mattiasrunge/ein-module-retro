@@ -3,10 +3,11 @@
 import type { CmdReturn, Command } from '@ein/client';
 import type { GameEntry } from '@games/api';
 import type { Game } from '@retro/api';
-import { findGames, GAMES } from '@retro/catalog';
+import { findGame, findGames, GAMES } from '@retro/catalog';
 
 const retroGames = async (cmd: Command): CmdReturn => {
-  const games = await findGames(cmd);
+  const [only] = cmd.args.filter((arg) => !arg.startsWith('-'));
+  const games = only ? await findGame(cmd, only) : await findGames(cmd);
   if (cmd.json) await cmd.writeJSON(games satisfies Game[] satisfies GameEntry[]);
   else for (const game of games) await cmd.writeLn(`${game.id}  ${game.title}  ${game.detail}  ${game.path}`);
   return 0;
@@ -17,11 +18,11 @@ retroGames.spec = {
   effect: 'read' as const,
   description:
     `List the console games in ${GAMES}: each file in a console's folder (nes, snes, megadrive, mastersystem, as RetroPie names them), zipped or not, and each game's file in ${GAMES} itself whose extension or header says the console`,
-  args: [],
+  args: [{ name: 'file', type: 'path' as const, optional: true, description: `only the game in this file of ${GAMES}, as someone who opened a share link to it reads it` }],
   flags: [],
-  examples: ['retro-games'],
+  examples: ['retro-games', `retro-games ${GAMES}/nes/240pee.nes`],
   returns:
-    "One entry per game: its id (the console and the file's name), title (from the console's gamelist.xml, else the file's name), state installed, path, detail, description and cover (from gamelist.xml or the console's images folder), family (the console), core, file, entry (the game's file in a ZIP archive, when known) and size in bytes.",
+    "One entry per game: its id (the console and the file's name), title (from the console's gamelist.xml, else the file's name), state installed, path, detail, description and cover (from gamelist.xml or the console's images folder), family (the console), core, file, entry (the game's file in a ZIP archive, when known), size in bytes, maps (the console, what the game is hosted on) and hostable (unless gamelist.xml says one player).",
 };
 
 export default retroGames;

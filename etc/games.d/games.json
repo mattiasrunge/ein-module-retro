@@ -4,6 +4,12 @@
   "route": "/games/retro",
   "list": "retro-games",
   "folder": "/groups/users/retro",
+  "multiplayer": {
+    "modes": [{ "value": "together", "label": "Together" }],
+    "maxPlayers": 2,
+    "defaultPlayers": 2,
+    "transport": "relay"
+  },
   "drops": [
     { "place": "module", "label": "a console's folder of games", "name": "^(nes|famicom|fds|snes|sfc|superfamicom|megadrive|genesis|mastersystem)$" },
     { "place": "module", "label": "a NES game", "name": "\\.(nes|fds|unf|unif)$" },

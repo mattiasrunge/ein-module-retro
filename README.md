@@ -119,34 +119,61 @@ the game's file as RetroArch names it:
 - `<file>.state`, the whole console saved where it is with **F2**, which **F4**
   goes back to, each saying so: one for each game, which F2 replaces.
 
+## Play together
+
+Two players, each at their own computer, play a two-player game together:
+**Start server** on the game's page hosts it, and **Join** at the foot of the
+frame enters it, for everyone here and for anyone who has a link to the game
+(**Share** under **⋮**). A game whose `gamelist.xml` says it is for one player
+is not hosted. Nothing of the game runs on the server: the games module's relay
+passes the players' buttons between their browsers, each of which runs the same
+console.
+
+The first to join hosts and plays the first pad; the other plays the second.
+As the other joins, the host's browser hands them its console as it is: the
+whole machine and the cartridge's battery-backed memory, so both play on from
+the same frame of the host's game. From then on a frame runs once both players'
+buttons for it are in. Each player's buttons are sent a few frames before they
+are played, as many as the time a message takes there and back calls for, so
+they reach the other in time; a player whose other has not sent theirs yet
+waits, and catches up. Every five seconds both say what their consoles come to,
+and when the two differ the host hands its console over again.
+
+Only the host goes back to a saved console (**F4**), which the other is handed
+too; **F2** saves for each player alone. What the game writes to the cartridge
+is kept as the host's: the other player's own `.srm` of the game is left as it
+was. When one of the two leaves, the other plays on alone.
+
 ## Files
 
-| Path                                         | What it is                                                                                                                       |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `mod.json`                                   | The module's manifest: its route, its worker, its exports and that it needs the games module.                                    |
-| `etc/games.d/games.json`                     | The games module's drop-in: how the games are listed, where they are, which dropped files are.                                   |
-| `etc/games.d/help.md`                        | How to add games, by example, which the Games page's **?** shows.                                                                |
-| `bin/retro-games`                            | Lists the games (`--json` for the Games page).                                                                                   |
-| `bin/retro-cover`, `pipelines/retro-cover.yaml` | Takes a picture of a game from the game itself, as it is put in the games folder.                                             |
-| `lib/systems.ts`                             | The consoles: their cores, folders and extensions.                                                                               |
-| `lib/catalog.ts`                             | Finds the games in the games folder.                                                                                             |
-| `lib/gamelist.ts`                            | Reads EmulationStation's `gamelist.xml`.                                                                                         |
-| `lib/zip.ts`                                 | Reads a ZIP archive's names, and one file out of it.                                                                             |
-| `lib/rom.ts`                                 | A game's own file out of its file, zipped or not.                                                                                |
-| `lib/covers.ts`, `lib/capture-worker.ts`     | Runs a game in a worker of its own and keeps its most colourful frame as its picture.                                            |
-| `ui/adapter.ts`                              | The games module's adapter: the pad, F2 and F4, and what is kept.                                                                |
-| `ui/retro/pad.tsx`                           | Each console's pad drawn with the player's keys, to look at in the header and to change in the Keys dialog.                      |
-| `ui/retro/keys.ts`                           | The player's keys: RetroArch's, else theirs from `~/.retro/keys.json`.                                                           |
-| `ui/retro/engine.ts`                         | Starts a game in the engine worker: its file, out of its archive, and the player's saves.                                        |
-| `ui/retro/engine-worker.ts`                  | The engine worker: loads the core and the game, runs its frames on time, keeps its saves.                                        |
-| `ui/retro/sound.ts`                          | The core's sound in the worker, resampled to the page's rate and kept in step with the game.                                     |
-| `ui/retro/start.ts`                          | What the page and the worker share: the worker's start message, its keys, the gamepads.                                          |
-| `ui/retro/input.ts`                          | The keyboard's and the gamepads' buttons, as libretro's joypad's.                                                                |
-| `ui/pages/game.tsx`                          | The route `/games/retro/:game`, the games module's page with this module's adapter.                                              |
-| `assets/<core>.js`, `.wasm`                  | The built cores, committed, since a module is installed as its repository stands. `assets/cores-build.txt` says what built them. |
-| `engine/`                                    | The frontend and the build: `Containerfile`, `build.sh`, `archive.sh`.                                                           |
-| `scripts/build-engine.sh`                    | Rebuilds the cores in `assets/`.                                                                                                 |
-| `deno.jsonc`                                 | Generated from `mod.json` by core's `deno task sync:modules`, for type-checking in a core checkout.                              |
+| Path                                            | What it is                                                                                                                       |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `mod.json`                                      | The module's manifest: its route, its worker, its exports and that it needs the games module.                                    |
+| `etc/games.d/games.json`                        | The games module's drop-in: how the games are listed, where they are, which dropped files are.                                   |
+| `etc/games.d/help.md`                           | How to add games, by example, which the Games page's **?** shows.                                                                |
+| `bin/retro-games`                               | Lists the games (`--json` for the Games page), or the one game in a file given.                                                  |
+| `bin/retro-cover`, `pipelines/retro-cover.yaml` | Takes a picture of a game from the game itself, as it is put in the games folder.                                                |
+| `lib/systems.ts`                                | The consoles: their cores, folders and extensions.                                                                               |
+| `lib/catalog.ts`                                | Finds the games in the games folder.                                                                                             |
+| `lib/gamelist.ts`                               | Reads EmulationStation's `gamelist.xml`.                                                                                         |
+| `lib/zip.ts`                                    | Reads a ZIP archive's names, and one file out of it.                                                                             |
+| `lib/rom.ts`                                    | A game's own file out of its file, zipped or not.                                                                                |
+| `lib/covers.ts`, `lib/capture-worker.ts`        | Runs a game in a worker of its own and keeps its most colourful frame as its picture.                                            |
+| `ui/adapter.ts`                                 | The games module's adapter: the pad, F2 and F4, what is kept, and a game listed by its file for a share link.                    |
+| `ui/retro/pad.tsx`                              | Each console's pad drawn with the player's keys, to look at in the header and to change in the Keys dialog.                      |
+| `ui/retro/keys.ts`                              | The player's keys: RetroArch's, else theirs from `~/.retro/keys.json`.                                                           |
+| `ui/retro/engine.ts`                            | Starts a game in the engine worker: its file, out of its archive, and the player's saves.                                        |
+| `ui/retro/engine-worker.ts`                     | The engine worker: loads the core and the game, runs its frames on time, keeps its saves.                                        |
+| `ui/retro/sound.ts`                             | The core's sound in the worker, resampled to the page's rate and kept in step with the game.                                     |
+| `ui/retro/start.ts`                             | What the page and the worker share: the worker's start message, its keys, the gamepads.                                          |
+| `ui/retro/net.ts`                               | Playing together in the worker: the host's console handed over, and each frame run once both players' buttons are in.            |
+| `test/net.test.ts`                              | Two players' ends of a game played together, over a stand-in for the relay.                                                      |
+| `ui/retro/input.ts`                             | The keyboard's and the gamepads' buttons, as libretro's joypad's.                                                                |
+| `ui/pages/game.tsx`                             | The route `/games/retro/:game`, the games module's page with this module's adapter.                                              |
+| `assets/<core>.js`, `.wasm`                     | The built cores, committed, since a module is installed as its repository stands. `assets/cores-build.txt` says what built them. |
+| `engine/`                                       | The frontend and the build: `Containerfile`, `build.sh`, `archive.sh`.                                                           |
+| `scripts/build-engine.sh`                       | Rebuilds the cores in `assets/`.                                                                                                 |
+| `deno.jsonc`                                    | Generated from `mod.json` by core's `deno task sync:modules`, for type-checking in a core checkout.                              |
 
 ## Building the cores
 

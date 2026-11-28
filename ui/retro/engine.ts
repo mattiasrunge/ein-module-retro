@@ -1,6 +1,7 @@
 import { fileUrl } from '@ein/ui/lib';
 import { notify } from '@ein/ui/signals';
 import type { RunningGame, StartOptions } from '@games/adapter';
+import { RelayNetwork } from '@games/net';
 import { fetchFile, startWorkerGame } from '@games/worker';
 import type { Game } from '../../lib/api.ts';
 import { romOf } from '../../lib/rom.ts';
@@ -22,7 +23,8 @@ const STATE_KEYS: Record<string, number> = { F2: SAVE_STATE, F4: LOAD_STATE };
  * names it, and the machine saved where it was, `<file>.state`; `onKeep` hears each as the game
  * changes them. The player's keys (`keys.ts`) are the joypad's, F2 and F4 save the machine and
  * go back to it, each saying so, and the gamepads are read at each animation frame and posted when
- * they change; in a demo nothing plays.
+ * they change; in a demo nothing plays. With `online`, a game hosted, it is played together with
+ * whoever else joins it (`net.ts`), where only the host goes back to a saved machine.
  */
 export async function startRetro({ game, kept, demo, ...options }: StartOptions<Game>): Promise<RunningGame> {
   const [rom] = await Promise.all([fetchFile(game.path).then((file) => romOf(game, file)), loadKeys()]);
@@ -41,6 +43,9 @@ export async function startRetro({ game, kept, demo, ...options }: StartOptions<
   ];
   // Whether there is a machine saved to go back to, which F2 makes.
   let saved = files.some((file) => file.path === `${SAVES}/${payload.state}`);
+  // Played together, whether this player plays the host's machine, and so may not go back to one of their own.
+  const relay = options.online?.network instanceof RelayNetwork ? options.online.network : undefined;
+  const guest = () => !!relay && relay.players.length > 1 && relay.self !== relay.host;
   return startWorkerGame<RetroStart>('retro', 'engine', {
     payload,
     files,
@@ -56,7 +61,15 @@ export async function startRetro({ game, kept, demo, ...options }: StartOptions<
           const state = STATE_KEYS[code];
           if (pressed && state !== undefined && !demo) {
             if (state === SAVE_STATE) saved = true;
-            notify({ message: state === SAVE_STATE ? 'State saved' : saved ? 'State loaded' : 'No state saved yet: F2 saves one' });
+            notify({
+              message: state === SAVE_STATE
+                ? 'State saved'
+                : guest()
+                ? 'Only the host loads a state while you play together'
+                : saved
+                ? 'State loaded'
+                : 'No state saved yet: F2 saves one',
+            });
           }
           return press(pressed, padButton(code) ?? state);
         },

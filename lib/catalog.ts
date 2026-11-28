@@ -163,17 +163,17 @@ function gamesInFolder(system: System, folder: string, files: File[]): Found[] {
   return files.filter((file) => system.extensions.includes(extensionOf(file.name)) || extensionOf(file.name) === 'zip').map((file) => ({ system, folder, file }));
 }
 
-/** The console of a file in the games folder itself, by its extension, its header or the files in it; undefined for no game. */
-async function foundLoose(cmd: Command, file: File): Promise<Found | undefined> {
-  const path = `${GAMES}/${file.name}`;
+/** The console of a file in `folder` that is no console's folder, by its extension, its header or the files in it; undefined for no game. */
+async function foundLoose(cmd: Command, folder: string, file: File): Promise<Found | undefined> {
+  const path = `${folder}/${file.name}`;
   const extension = extensionOf(file.name);
   const system = systemOfFile(file.name);
-  if (system) return { system, folder: GAMES, file };
-  if (extension === 'bin' && isMegaDrive(await readRange(cmd, path, 0, 0x104))) return { system: SYSTEMS.find((one) => one.id === 'megadrive')!, folder: GAMES, file };
+  if (system) return { system, folder, file };
+  if (extension === 'bin' && isMegaDrive(await readRange(cmd, path, 0, 0x104))) return { system: SYSTEMS.find((one) => one.id === 'megadrive')!, folder, file };
   if (extension === 'zip') {
     for (const name of await zipNames(cmd, path, file.size).catch(() => [])) {
       const inside = systemOfFile(name);
-      if (inside) return { system: inside, folder: GAMES, file, entry: name };
+      if (inside) return { system: inside, folder, file, entry: name };
     }
   }
   return undefined;
@@ -199,6 +199,8 @@ function gameOf(found: Found, listed: Listed | undefined, pictures: Pictures): G
     ...(found.entry ? { entry: found.entry } : {}),
     size: found.file.size,
     sealed: true,
+    maps: [found.system.short],
+    hostable: (listed?.players ?? 2) >= 2,
   };
 }
 
@@ -227,7 +229,7 @@ export async function findGames(cmd: Command): Promise<Game[]> {
     for (const found of gamesInFolder(system, folder, files)) games.push(gameOf(found, listed.get(found.file.name), pictures));
   }
   const { listed, pictures } = await scraped(cmd, GAMES);
-  for (const found of await Promise.all(top.files.map((file) => foundLoose(cmd, file)))) {
+  for (const found of await Promise.all(top.files.map((file) => foundLoose(cmd, GAMES, file)))) {
     if (found) games.push(gameOf(found, listed.get(found.file.name), pictures));
   }
   const order = (game: Game) => SYSTEMS.findIndex((system) => system.id === game.family);
@@ -238,4 +240,22 @@ export async function findGames(cmd: Command): Promise<Game[]> {
     seen.set(game.id, count);
     return count === 1 ? game : { ...game, id: `${game.id}-${count}` };
   });
+}
+
+/**
+ * The game in the file at `path` alone, as someone who opened a share link to it reads it: none
+ * when it is no game. It is its console's by the folder it is in, else as a file by itself in the
+ * games folder is; what its folder's `gamelist.xml` says of it is read when the reader may.
+ */
+export async function findGame(cmd: Command, path: string): Promise<Game[]> {
+  const node = await cmd.sys.vfs.get<NodeAttrs & { size?: number }>(cmd.access, path).catch(() => undefined);
+  if (!node || node.type === 'directory') return [];
+  const at = path.lastIndexOf('/');
+  const folder = path.slice(0, at);
+  const file = { name: path.slice(at + 1), size: node.attrs.size ?? 0 };
+  const system = systemOfFolder(folder.slice(folder.lastIndexOf('/') + 1));
+  const found = system ? gamesInFolder(system, folder, [file])[0] : await foundLoose(cmd, folder, file);
+  if (!found) return [];
+  const { listed, pictures } = await scraped(cmd, folder);
+  return [gameOf(found, listed.get(file.name), pictures)];
 }

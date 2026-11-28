@@ -1,3 +1,4 @@
+import { shq } from '@ein/ui/lib';
 import { execCommand } from '@ein/ui/signals';
 import type { GameAdapter } from '@games/adapter';
 import type { Game } from '../lib/api.ts';
@@ -11,7 +12,9 @@ const KEPT = /\.(srm|state)$/;
 export const adapter: GameAdapter<Game> = {
   module: 'retro',
   title: 'Console games',
-  list: () => execCommand<Game[]>('retro-games'),
+  list: (path) => execCommand<Game[]>(path ? `retro-games ${shq(path)}` : 'retro-games'),
+  // A game is listed by its file, so it can be shared by a link to it.
+  shares: true,
   start: startRetro,
   // The keys are the console's pad's (`KeyPad`) and F2 and F4, which the games page shows where a keyboard plays.
   help: 'A gamepad plays too.',

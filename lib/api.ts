@@ -32,4 +32,8 @@ export type Game = {
   size: number;
   /** Nothing dropped goes into a game, a file of its own. */
   sealed: true;
+  /** What it is hosted on, the one map a console's game has: the console, `Mega Drive`. */
+  maps: [string];
+  /** Whether two may play it together from their own computers: unless its `gamelist.xml` says it is for one player. */
+  hostable: boolean;
 };

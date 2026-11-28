@@ -7,8 +7,11 @@
  * at its console's speed whatever the screen's rate: on a screen as fast as the console a frame each
  * tick, and now and then one more or one fewer for the little the two differ by. What the frames
  * played is resampled to the page's rate (`CoreSound`), so the sound keeps in step with the game.
+ * In a game played together (`Boot.network`) a frame due runs only once both players' buttons for
+ * it are in (`Netplay`); one that waits is run at a later tick.
  */
 import { ChangedFiles, type EmscriptenModule, type Engine, FrameCanvas, serveEngine, startEmscripten } from '@games/engine';
+import { type Machine, Netplay } from './net.ts';
 import { CoreSound } from './sound.ts';
 import { LOAD_STATE, type Pads, type RetroStart, SAVE_STATE, SAVES } from './start.ts';
 
@@ -39,6 +42,14 @@ const CATCH_UP = 4;
 /** How often, in the core's frames, the battery-backed memory is looked at for a change to keep. */
 const SRAM_EVERY = 120;
 
+/**
+ * How many frames a player joining a game played together runs of their own game, unseen and
+ * unheard, before they take the host's machine: Genesis Plus GX keeps more than its state holds,
+ * and a core that has run under a third of a second of its game takes the host's state with a few
+ * bytes left of its own, which the players' checks find different.
+ */
+const WARM_UP = 120;
+
 /** How much of the core's sound waits to be handed over, in its frames: enough for a tick that runs a frame fewer than its time. */
 const AHEAD = 3;
 
@@ -55,6 +66,7 @@ let owed = 0;
 let last: number | undefined;
 let ran = 0;
 let lastState: Uint8Array<ArrayBuffer> | undefined;
+let netplay: Netplay | undefined;
 
 /** `bytes` copied into the core's memory, at a place of their own that stays as long as the game runs. */
 function place(bytes: Uint8Array): number {
@@ -78,36 +90,75 @@ function sram(): Uint8Array<ArrayBuffer> | undefined {
   return size > 0 ? core.HEAPU8.slice(core._ein_sram(), core._ein_sram() + size) : undefined;
 }
 
-/** Hand the page the battery-backed memory when the game has changed it since it was last handed over. */
+/** Hand the page the battery-backed memory when the game has changed it since it was last handed over; never the host's, played together. */
 function keepSram(): void {
+  if (netplay && !netplay.keeps) return;
   const now = sram();
   const name = boot.payload.sram;
   if (now && changed.changed(`${SAVES}/${name}`, now)) boot.keep({ files: [{ name, data: now }] });
 }
 
-/** Save the whole machine where it is, kept as the game's `.state`. */
-function saveState(): void {
+/** The whole machine as it is now; nothing for a core that cannot save it. */
+function machineState(): Uint8Array<ArrayBuffer> | undefined {
   const size = core._ein_state_size();
-  if (size === 0) return;
+  if (size === 0) return undefined;
   const at = core._malloc(size);
   try {
-    if (!core._ein_save_state(at, size)) return;
-    lastState = core.HEAPU8.slice(at, at + size);
+    return core._ein_save_state(at, size) ? core.HEAPU8.slice(at, at + size) : undefined;
   } finally {
     core._free(at);
   }
-  boot.keep({ files: [{ name: boot.payload.state, data: lastState }] });
 }
 
-/** Go back to the machine last saved. */
-function loadState(): void {
-  if (!lastState) return;
-  const at = place(lastState);
+/** Put the machine `state` in place; answers whether the core took it. */
+function putState(state: Uint8Array): boolean {
+  const at = place(state);
   try {
-    if (!core._ein_load_state(at, lastState.length)) boot.log(`The saved ${boot.payload.state} does not fit this game`);
+    return !!core._ein_load_state(at, state.length);
   } finally {
     core._free(at);
   }
+}
+
+/** What a game played together hands over and compares of the machine. */
+const machine: Machine = {
+  save: machineState,
+  load: putState,
+  sram,
+  setSram(data) {
+    const size = core._ein_sram_size();
+    if (size > 0) core.HEAPU8.set(data.subarray(0, size), core._ein_sram());
+  },
+};
+
+/** Save the whole machine where it is, kept as the game's `.state`. */
+function saveState(): void {
+  const state = machineState();
+  if (!state) return;
+  lastState = state;
+  boot.keep({ files: [{ name: boot.payload.state, data: state }] });
+}
+
+/** Go back to the machine last saved: played together, the host alone does, and hands it over. */
+function loadState(): void {
+  if (!lastState || (netplay && !netplay.loads)) return;
+  if (!putState(lastState)) boot.log(`The saved ${boot.payload.state} does not fit this game`);
+  else netplay?.loaded();
+}
+
+/** Run the frame due with the pads' buttons, unless a game played together waits for them; answers whether it ran. */
+function runFrame(): boolean {
+  const held: Pads | undefined = netplay ? netplay.step(keys | pads[0]) : [keys | pads[0], pads[1]];
+  if (!held) return false;
+  core._ein_pad(0, held[0]);
+  core._ein_pad(1, held[1]);
+  core._ein_run();
+  netplay?.ran();
+  const played = core._ein_audio_frames();
+  // The heap is looked up after the frame: memory growth replaces it.
+  if (sound && played > 0) sound.push(core.HEAP16.subarray(core._ein_audio() >> 1, (core._ein_audio() >> 1) + played * 2));
+  if (++ran % SRAM_EVERY === 0) keepSram();
+  return true;
 }
 
 const engine: Engine<RetroStart> = {
@@ -131,23 +182,25 @@ const engine: Engine<RetroStart> = {
     fps = core._ein_fps() || 60;
     const rate = core._ein_sample_rate();
     if (given.sampleRate && rate > 0) sound = new CoreSound(rate, given.sampleRate, Math.ceil(rate / fps * AHEAD));
+    if (given.network) {
+      netplay = new Netplay(given.network, machine, fps, given.log, (label) => given.progress({ label }));
+      const roster = given.network.relay;
+      if (roster && roster.players.length > 1 && roster.host !== roster.you) {
+        for (let frame = 0; frame < WARM_UP; frame++) core._ein_run();
+        drawn = core._ein_frames();
+      }
+    }
   },
   tick() {
     const now = performance.now();
     // A page held or hidden comes back where it was, without running the frames it missed.
     owed += Math.min(now - (last ?? now), 1000 / fps * CATCH_UP) * fps / 1000;
     last = now;
-    core._ein_pad(0, keys | pads[0]);
-    core._ein_pad(1, pads[1]);
-    let runs = Math.min(Math.floor(owed + 0.5), CATCH_UP);
-    owed = runs === CATCH_UP ? 0 : owed - runs;
-    for (; runs > 0; runs--) {
-      core._ein_run();
-      const played = core._ein_audio_frames();
-      // The heap is looked up after the frame: memory growth replaces it.
-      if (sound && played > 0) sound.push(core.HEAP16.subarray(core._ein_audio() >> 1, (core._ein_audio() >> 1) + played * 2));
-      if (++ran % SRAM_EVERY === 0) keepSram();
-    }
+    const due = Math.min(Math.floor(owed + 0.5), CATCH_UP);
+    let runs = 0;
+    while (runs < due && runFrame()) runs++;
+    // Frames past the most a tick runs are let go; those that waited for the other player stay due.
+    owed = runs === CATCH_UP ? 0 : Math.min(owed - runs, CATCH_UP);
   },
   frame() {
     const at = core._ein_screen();

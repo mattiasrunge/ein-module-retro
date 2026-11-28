@@ -31,6 +31,8 @@ snes/
 
 - Without `gamelist.xml` a game is named after its file, without its tags: `(U)`
   USA, `(W)` World, `(REV01)` Rev 1
+- A game `gamelist.xml` says is for one player (`<players>1</players>`) is not
+  hosted for two to play together
 - Without a picture, the game's own title screen is taken as it is uploaded
 - RetroPie's scraper keeps its pictures in
   `~/.emulationstation/downloaded_images/<console>/`: copy that as `images/`
