@@ -111,7 +111,7 @@ dialog: a click on a button and then a key gives the button that key, a button
 that had the key takes the old one, and **Reset** goes back to RetroArch's keys
 (the arrows are the pad, X and Z its A and B, S and A its X and Y, Q and W its
 shoulder buttons, Enter Start and right Shift Select). The keys are the
-player's, in `~/.retro/keys.json`, for every game. A gamepad plays too, the
+player's, in `~/.games/retro/keys.json`, for every game. A gamepad plays too, the
 browser's first for the first player and its second for the second, its buttons
 where the Super NES pad has them. The page reads the gamepads at each animation
 frame, since a worker cannot, and posts their buttons to the worker when they
@@ -131,7 +131,7 @@ A, B, C and Start only, on the header's pad too once it has started. Each contro
 `<rom>/.touch.json`, hides, moves, sizes and names it (**Edit controls** on the
 paused game).
 
-What a player keeps of a game is in their home, `~/.retro/<game>/`, named after
+What a player keeps of a game is in their home, `~/.games/retro/<game>/`, named after
 the game's file as RetroArch names it:
 
 - `<file>.srm`, the cartridge's battery-backed memory, which games with a save
@@ -186,7 +186,7 @@ When everyone else leaves, the one left plays on alone.
 | `ui/adapter.ts`                                 | The games module's adapter: the pad, F2 and F4, what is kept, and a game listed by its file for a share link.                    |
 | `ui/retro/retropad.ts`                          | The RetroPad: its colours, each console's buttons by their names, a three-button Mega Drive game.                                |
 | `ui/retro/pad.tsx`                              | The RetroPad drawn with the player's keys, to look at in the header and to change in the Keys dialog.                            |
-| `ui/retro/keys.ts`                              | The player's keys: RetroArch's, else theirs from `~/.retro/keys.json`.                                                           |
+| `ui/retro/keys.ts`                              | The player's keys: RetroArch's, else theirs from `~/.games/retro/keys.json`.                                                     |
 | `ui/retro/engine.ts`                            | Starts a game in the engine worker: its file, out of its archive, and the player's saves.                                        |
 | `ui/retro/engine-worker.ts`                     | The engine worker: loads the core and the game, runs its frames on time, keeps its saves.                                        |
 | `ui/retro/sound.ts`                             | The core's sound in the worker, resampled to the page's rate and kept in step with the game.                                     |

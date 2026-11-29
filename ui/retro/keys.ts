@@ -5,7 +5,7 @@ import { PAD } from './input.ts';
 /**
  * The keys the first player's joypad is played with: a `KeyboardEvent.code` for each of libretro's
  * joypad buttons. RetroArch's are everyone's to begin with; a player who changes them keeps theirs
- * among their kept files, in `~/.retro/keys.json`, by the buttons' names (`{ "a": "KeyX", … }`), one
+ * among their kept files, in `~/.games/retro/keys.json`, by the buttons' names (`{ "a": "KeyX", … }`), one
  * mapping for every console and every game they play.
  */
 
