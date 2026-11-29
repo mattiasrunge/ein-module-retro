@@ -36,3 +36,6 @@ snes/
 - Without a picture, the game's own title screen is taken as it is uploaded
 - RetroPie's scraper keeps its pictures in
   `~/.emulationstation/downloaded_images/<console>/`: copy that as `images/`
+
+A game added is on no shelf, so the Games page shows it only to the filter:
+type its name, and pin it to keep it on the page.
