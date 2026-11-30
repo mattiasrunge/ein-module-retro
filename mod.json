@@ -1,6 +1,6 @@
 {
   "name": "retro",
-  "version": "0.7.3",
+  "version": "0.8.0",
   "description": "Console games in EiN: the NES, the Super NES, the Mega Drive and the Master System, on libretro cores built to WebAssembly, played on the Games page",
   "license": "MIT AND GPL-2.0-or-later AND LicenseRef-Snes9x AND LicenseRef-GenesisPlusGX",
   "coreApi": "^0.15.79",
