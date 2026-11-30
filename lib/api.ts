@@ -22,7 +22,7 @@ export type Game = {
    * else the one `retro-cover` took from the game (`coverPath`).
    */
   cover?: string;
-  /** Where the module's own picture of it goes, `images/<file>.png` in its folder: `retro-cover` takes it from the game, and the game's page from the frame on the screen. */
+  /** Where the module's own picture of it goes, `coverPhoto` beneath its file: `retro-cover` takes it from the game, and the game's page from the frame on the screen. */
   coverPath: string;
   /** Where its box art from libretro-thumbnails goes, `images/<file>-boxart.png` in its folder, which `retro-lookup` fetches. */
   boxartPath: string;

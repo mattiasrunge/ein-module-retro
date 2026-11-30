@@ -6,14 +6,21 @@ description: A console game put in the games folder is looked up in libretro's d
 # runs first and the picture after it, so a game whose box art it fetched is not run for one. A game
 # looked up before is let be, and a file that is no game (a gamelist.xml, a note) too; the picture
 # is taken only of a game that has none, so a game uploaded again keeps the one it has. Neither the
-# pictures in images/ nor the databases in .db/ start it.
+# pictures in images/ or beneath a game's file (coverPhoto) nor the databases in .db/ start it.
 trigger:
   event: updated
   nodeType: file
   match:
     nodePath: '/groups/users/retro/**'
   unless:
-    nodePath: ['/groups/users/retro/images/**', '/groups/users/retro/*/images/**', '/groups/users/retro/.db/**', '/groups/users/retro/**.xml']
+    nodePath: [
+      '/groups/users/retro/images/**',
+      '/groups/users/retro/*/images/**',
+      '/groups/users/retro/**/coverPhoto',
+      '/groups/users/retro/**/coverPhoto/**',
+      '/groups/users/retro/.db/**',
+      '/groups/users/retro/**.xml',
+    ]
   filter: JSON_OUTPUT=1 attrs "$NODE_PATH" | jq -e .sha256 > /dev/null
 
 steps:

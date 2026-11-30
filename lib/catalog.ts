@@ -1,4 +1,5 @@
-import type { Command, NodeAttrs } from '@ein/client';
+import { type Command, COVER_LINK_NAME, type NodeAttrs } from '@ein/client';
+import { coverPathOf } from '@games/cover';
 import type { Game, LookupAttrs } from './api.ts';
 import { type Listed, parseGamelist, shortDescription } from './gamelist.ts';
 import { extensionOf, isMegaDrive, type System, systemOfFile, systemOfFolder, SYSTEMS } from './systems.ts';
@@ -145,25 +146,31 @@ type Pictures = { folder: string; files: Map<string, FileAttrs> };
 /** Whether a picture with the attributes `attrs` is the one `retro-cover` took, not one put in its place since. */
 export const coverTaken = (attrs: FileAttrs): boolean => typeof attrs.sha256 === 'string' && attrs.sha256 === attrs[COVER_TAKEN];
 
-/** Where the module's own picture of the game `found` is: `images/<file>.png` in its folder, taken from the game by `retro-cover` or on its page. */
-const ownCover = (found: Found): string => `${found.folder}/images/${stemOf(found.file.name)}.png`;
+/** Where the module's own picture of the game `found` is: `coverPhoto` beneath its file, taken from the game by `retro-cover` or on its page. */
+const ownCover = (found: Found): string => coverPathOf(`${found.folder}/${found.file.name}`);
+
+/** The attributes of the module's own picture of each of `founds` (`ownCover`), in one read; undefined for a game that has none. */
+async function ownCovers(cmd: Command, founds: Found[]): Promise<(FileAttrs | undefined)[]> {
+  if (founds.length === 0) return [];
+  const listings = await cmd.sys.vfs.childrenMany<FileAttrs>(cmd.access, founds.map((found) => `${found.folder}/${found.file.name}`));
+  return listings.map((listing) => listing.status === 'fulfilled' ? listing.value.find((child) => child.name === COVER_LINK_NAME)?.node.attrs : undefined);
+}
 
 /** Where the game's box art from libretro-thumbnails is: `images/<file>-boxart.png` in its folder. */
 const boxart = (found: Found): string => `${found.folder}/images/${stemOf(found.file.name)}-boxart.png`;
 
 /**
- * The game's picture, as a path in EiN's tree: the module's own (`ownCover`) when a player chose it
- * on the game's page or put it there by hand; else the one `listed` names, one relative to the
- * console's folder as it is, one elsewhere (RetroPie's scraper writes
+ * The game's picture, as a path in EiN's tree: the module's own (`ownCover`, with the attributes
+ * `own`) when a player chose it on the game's page or put it there by hand; else the one `listed`
+ * names, one relative to the console's folder as it is, one elsewhere (RetroPie's scraper writes
  * `~/.emulationstation/downloaded_images/<console>/…`) by its name in the folder's `images`; else
  * the one in `images` named after the game's file as RetroPie's scraper names them
  * (`<file>-image.jpg`); else its box art (`boxart`); else the module's own that `retro-cover` took
  * from the game itself.
  */
-function coverOf(found: Found, listed: Listed | undefined, pictures: Pictures): string | undefined {
+function coverOf(found: Found, listed: Listed | undefined, pictures: Pictures, own: FileAttrs | undefined): string | undefined {
   const stem = stemOf(found.file.name);
   const named = (name: string) => pictures.files.has(name) ? `${pictures.folder}/${name}` : undefined;
-  const own = pictures.files.get(`${stem}.png`);
   if (own && !coverTaken(own)) return ownCover(found);
   const image = listed?.image;
   if (image?.startsWith('./')) return `${found.folder}/${image.slice(2)}`;
@@ -211,13 +218,14 @@ async function foundLoose(cmd: Command, folder: string, file: File): Promise<Fou
 
 /**
  * The game `found` is, as `retro-games` lists it: what the console's `gamelist.xml` says of it,
- * else what `retro-lookup` kept on its file from libretro's database, else what its file's name says.
+ * else what `retro-lookup` kept on its file from libretro's database, else what its file's name says;
+ * `own` is its own picture's attributes (`ownCovers`).
  */
-function gameOf(found: Found, listed: Listed | undefined, pictures: Pictures): Game {
+function gameOf(found: Found, listed: Listed | undefined, pictures: Pictures, own: FileAttrs | undefined): Game {
   const attrs = found.file.attrs;
   const official = attrs.retroName;
   const stem = official ?? stemOf(found.entry ?? found.file.name);
-  const cover = coverOf(found, listed, pictures);
+  const cover = coverOf(found, listed, pictures, own);
   const description = listed?.description ? shortDescription(listed.description) : aboutOf(attrs);
   const year = listed?.year ?? (attrs.retroYear ? String(attrs.retroYear) : undefined);
   const players = listed?.players ?? attrs.retroPlayers;
@@ -271,12 +279,14 @@ export async function findGames(cmd: Command): Promise<Game[]> {
     if (!system) continue;
     const folder = `${GAMES}/${name}`;
     const [{ files }, { listed, pictures }] = await Promise.all([listFolder(cmd, folder), scraped(cmd, folder)]);
-    for (const found of gamesInFolder(system, folder, files)) games.push(gameOf(found, listed.get(found.file.name), pictures));
+    const founds = gamesInFolder(system, folder, files);
+    const owns = await ownCovers(cmd, founds);
+    founds.forEach((found, index) => games.push(gameOf(found, listed.get(found.file.name), pictures, owns[index])));
   }
   const { listed, pictures } = await scraped(cmd, GAMES);
-  for (const found of await Promise.all(top.files.map((file) => foundLoose(cmd, GAMES, file)))) {
-    if (found) games.push(gameOf(found, listed.get(found.file.name), pictures));
-  }
+  const loose = (await Promise.all(top.files.map((file) => foundLoose(cmd, GAMES, file)))).filter((found) => found !== undefined);
+  const owns = await ownCovers(cmd, loose);
+  loose.forEach((found, index) => games.push(gameOf(found, listed.get(found.file.name), pictures, owns[index])));
   const order = (game: Game) => SYSTEMS.findIndex((system) => system.id === game.family);
   games.sort((a, b) => order(a) - order(b) || a.title.localeCompare(b.title) || a.path.localeCompare(b.path));
   const seen = new Map<string, number>();
@@ -301,6 +311,6 @@ export async function findGame(cmd: Command, path: string): Promise<Game[]> {
   const system = systemOfFolder(folder.slice(folder.lastIndexOf('/') + 1));
   const found = system ? gamesInFolder(system, folder, [file])[0] : await foundLoose(cmd, folder, file);
   if (!found) return [];
-  const { listed, pictures } = await scraped(cmd, folder);
-  return [gameOf(found, listed.get(file.name), pictures)];
+  const [{ listed, pictures }, [own]] = await Promise.all([scraped(cmd, folder), ownCovers(cmd, [found])]);
+  return [gameOf(found, listed.get(file.name), pictures, own)];
 }

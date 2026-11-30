@@ -126,10 +126,10 @@ A game with no picture gets one from the game itself, as it is put in the games
 folder, once it has been looked up. The retro-cover pipeline starts when a file's upload there has ended
 and runs `retro-cover` on it, which runs the game on its core with nobody at the
 controls for 15 seconds of the game's own time (about a second's work) and keeps
-the most colourful frame it saw as `images/<file>.png`: a black screen or a
-publisher's logo, a colour or two on one ground, loses to the title screen. A
-picture someone puts there instead is used from then on. While a game runs, **Use this frame as cover** under ⋮ on its page
-makes the frame on the screen its picture instead, in the same place. An
+the most colourful frame it saw as `coverPhoto` beneath the game's file: a black
+screen or a publisher's logo, a colour or two on one ground, loses to the title
+screen. A picture someone puts there instead is used from then on. While a game
+runs, **Use this frame as cover** under ⋮ on its page makes the frame on the screen its picture instead, in the same place. An
 administrator runs `retro-cover` for every game without a picture,
 `retro-cover <file>` for one, and `retro-cover --again` to take again the
 pictures the module took, which leaves alone those chosen on a game's page.

@@ -33,7 +33,7 @@ retroCover.spec = {
   effect: 'write' as const,
   json: false,
   description:
-    `Take a picture of a console game in ${GAMES} from the game itself: run it for 15 seconds of its own time and keep the most colourful frame, its title screen as a rule, as images/<file>.png beside it. Without a path, every game that has no picture. A game with a picture of its own, named by gamelist.xml, chosen on its page or put in images/ by hand, keeps it. The retro-cover pipeline runs it on each game put in ${GAMES}`,
+    `Take a picture of a console game in ${GAMES} from the game itself: run it for 15 seconds of its own time and keep the most colourful frame, its title screen as a rule, as coverPhoto beneath its file. Without a path, every game that has no picture. A game with a picture of its own, named by gamelist.xml, put in images/ by hand or chosen on its page, keeps it. The retro-cover pipeline runs it on each game put in ${GAMES}`,
   args: [{ name: 'path', type: 'string' as const, description: "a game's file, or several; none for every game without a picture" }],
   flags: [{ name: 'again', type: 'boolean' as const, description: 'take the picture again of a game whose picture the module took before' }],
   examples: ['retro-cover', 'retro-cover "/groups/users/retro/megadrive/Sonic The Hedgehog 2 (W) (REV01) [!].gen"', 'retro-cover --again'],

@@ -1,4 +1,5 @@
 import type { Command } from '@ein/client';
+import { keepCover } from '@games/cover';
 import { encodePng } from '@games/png';
 import type { Game } from './api.ts';
 import type { Capture, Captured } from './capture-worker.ts';
@@ -56,24 +57,15 @@ async function captureFrame(cmd: Command, game: Game): Promise<{ width: number; 
 
 /**
  * Take a picture of `game` from the game itself, its title screen as a rule, and keep it as its
- * cover: `images/<file>.png` beside it, the folder made when it is not there.
+ * cover: `coverPhoto` beneath its file (`coverPath`), in place of the one taken before.
  */
 export async function takeCover(cmd: Command, game: Game): Promise<string> {
   const { width, height, rgba } = await captureFrame(cmd, game);
   const png = await encodePng(width, height, rgba);
-  const path = game.coverPath;
-  const folder = path.slice(0, path.lastIndexOf('/'));
-  const name = path.slice(path.lastIndexOf('/') + 1);
-  const done = await cmd.execute(`mkdir -p '${folder.replaceAll("'", "'\\''")}'`);
-  if (done.code !== 0) throw new Error(done.stderr.trim() || `mkdir ${folder} failed`);
   const vfs = cmd.sys.vfs;
-  await vfs.ensure(cmd.access, 'file', folder, name, { props: { mode: 0o664 }, attrs: { mimetype: 'image/png' } });
-  const handle = await vfs.open(cmd.access, path, { mode: 'w' });
-  try {
-    await handle.write(png);
-  } finally {
-    await handle.close();
-  }
+  if (await vfs.exists(cmd.access, game.coverPath)) await vfs.unlink(cmd.access, game.coverPath, game.path, { recursive: true });
+  const path = await keepCover(cmd, game.path, () => Promise.resolve({ bytes: png, mimetype: 'image/png' }));
+  if (!path) throw new Error(`${game.coverPath} could not be written`);
   const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', png)), (byte) => byte.toString(16).padStart(2, '0')).join('');
   await vfs.update(cmd.access, path, { attrs: { [COVER_TAKEN]: sha256 } });
   return path;
