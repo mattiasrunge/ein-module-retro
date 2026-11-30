@@ -69,11 +69,9 @@ is called by the name libretro's database knows it by, and failing that by its
 file's name, without its tags; its picture is `images/<file>-image.jpg` when
 there is one.
 
-A games folder can hold hundreds of games, and the Games page shows a game only
-once it is on a shelf, the module's, which the administrator fills for everyone,
-or a player's own. A game uploaded alone on the Games page goes on one, and for
-several the page asks; a folder copied across another way is on none. Type in
-the filter to find a game, and the pin on its card puts it on your shelf.
+A games folder can hold hundreds of games. The Games page opens on a player's
+favourites, the games they gave a heart on their cards, and on every game while
+they have none; a genre or the filter finds the rest.
 
 ## Looking games up
 
