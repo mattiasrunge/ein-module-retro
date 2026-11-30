@@ -1,15 +1,15 @@
 #!ts
-/** retro-games — the console games in the games folder, as the Games page and a game's page list them. */
+/** retro-games — the console games, as the Games page and a game's page list them. */
 import type { CmdReturn, Command } from '@ein/client';
 import type { GameEntry } from '@games/api';
 import type { Game } from '@retro/api';
-import { findGame, findGames, GAMES } from '@retro/catalog';
+import { findGame, findGames } from '@retro/catalog';
 
 const retroGames = async (cmd: Command): CmdReturn => {
   const [only] = cmd.args.filter((arg) => !arg.startsWith('-'));
   const games = only ? await findGame(cmd, only) : await findGames(cmd);
   if (cmd.json) await cmd.writeJSON(games satisfies Game[] satisfies GameEntry[]);
-  else for (const game of games) await cmd.writeLn(`${game.id}  ${game.title}  ${game.detail}  ${game.path}`);
+  else for (const game of games) await cmd.writeLn(`${game.id}  ${game.title}  ${game.detail}  ${game.rom}`);
   return 0;
 };
 
@@ -17,12 +17,12 @@ retroGames.spec = {
   name: 'retro-games',
   effect: 'read' as const,
   description:
-    `List the console games in ${GAMES}: each file in a console's folder (nes, snes, megadrive, mastersystem, as RetroPie names them), zipped or not, and each game's file in ${GAMES} itself whose extension or header says the console`,
-  args: [{ name: 'file', type: 'path' as const, optional: true, description: `only the game in this file of ${GAMES}, as someone who opened a share link to it reads it` }],
+    'List the console games: each game in /archive/games whose module is retro, by the ROM in it, the one file whose extension says the console (a .bin by its Mega Drive header, a ZIP archive by the game in it), with what its node says of it',
+  args: [{ name: 'game', type: 'path' as const, optional: true, description: 'only this game, its node, as someone who opened a share link to it reads it' }],
   flags: [],
-  examples: ['retro-games', `retro-games ${GAMES}/nes/240pee.nes`],
+  examples: ['retro-games', "retro-games '/archive/games/Super Mario Bros. (World)'"],
   returns:
-    "One entry per game: its id (the console and the file's name), title (from the console's gamelist.xml, else the file's name), state installed, path, detail, description and cover (from gamelist.xml or the console's images folder), family (the console), core, file, entry (the game's file in a ZIP archive, when known), size in bytes, maps (the console, what the game is hosted on) and hostable (unless gamelist.xml says one player).",
+    "One entry per game: its id (its node's name), title (its node's name attribute, else its No-Intro name or its ROM's name without their tags), state installed, path (its node), detail, description, cover, year, developer, publisher, genre, players and platform (from its node), family (the console), core, file and rom (its ROM's name and path), entry (the game's file in a ZIP archive), size in bytes, maps (the console, what the game is hosted on) and hostable (unless its node says one player).",
 };
 
 export default retroGames;

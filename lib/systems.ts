@@ -1,7 +1,7 @@
 /**
  * The consoles the module plays, each with the libretro core that plays it (`assets/<core>.wasm`)
- * and how its games are found in the games folder: a folder named as RetroPie names the console's
- * (`nes`, `megadrive`), or a file of its own by its extension.
+ * and how its games are known: a ROM by its extension, and a console's folder of them by its name,
+ * as RetroPie names it (`nes`, `megadrive`).
  */
 
 /** A core the module brings, by the name of its files in `assets/`. */
@@ -14,11 +14,11 @@ export type System = {
   title: string;
   short: string;
   core: Core;
-  /** The folders of the games folder whose games it plays, RetroPie's names for it first. */
+  /** The names of a folder of its games, RetroPie's for it first, as the drop-in's `each` rule and `retro-old-games` know them. */
   folders: string[];
   /** Its games' files' extensions, without the dot. */
   extensions: string[];
-  /** Those a file in the games folder itself is known by, which another console's file never has. */
+  /** Those a ROM is known by wherever it is, which another console's never has. */
   own: string[];
   /** What libretro calls it: the name of its database in libretro-database and of its box art in libretro-thumbnails. */
   libretro: string;
@@ -51,7 +51,7 @@ export const SYSTEMS: System[] = [
     short: 'Mega Drive',
     core: 'genesis_plus_gx',
     folders: ['megadrive', 'genesis'],
-    // `.bin` is every console's, so a `.bin` is the Mega Drive's only in its folder, or by its header (`isMegaDrive`).
+    // `.bin` is every console's, so a `.bin` is the Mega Drive's only by its header (`isMegaDrive`), or in its folder.
     extensions: ['md', 'gen', 'smd', 'bin'],
     own: ['md', 'gen', 'smd'],
     libretro: 'Sega - Mega Drive - Genesis',
@@ -68,7 +68,7 @@ export const SYSTEMS: System[] = [
   },
 ];
 
-/** The console a folder of the games folder is, by its name. */
+/** The console a folder of games is, by its name. */
 export const systemOfFolder = (name: string): System | undefined => SYSTEMS.find((system) => system.folders.includes(name.toLowerCase()));
 
 /** The console `id` names. */

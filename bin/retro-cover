@@ -2,20 +2,21 @@
 /** retro-cover — take a picture of a console game from the game itself, its title screen as a rule. */
 import type { CmdReturn, Command } from '@ein/client';
 import { collectUnknownFlags, parseArgs, reportUnknownFlags } from '@ein/client';
-import { findGames, GAMES } from '@retro/catalog';
+import { findGames, gameNodeOf } from '@retro/catalog';
 import { takeCover, takenByModule } from '@retro/covers';
 
 const retroCover = async (cmd: Command): CmdReturn => {
   const unknown: string[] = [];
   const flags = parseArgs(cmd.args, { boolean: ['again'], unknown: collectUnknownFlags(unknown) });
   if (await reportUnknownFlags(cmd, unknown)) return 1;
-  const paths = flags._.map(String);
+  // A game by its node or by a file in it; a path in no game of the module's is let be.
+  const nodes = flags._.map((path) => gameNodeOf(String(path)));
   const again = flags.again === true;
   const games = await findGames(cmd);
-  const chosen = paths.length > 0 ? games.filter((game) => paths.includes(game.path)) : games;
+  const chosen = nodes.length > 0 ? games.filter((game) => nodes.includes(game.path)) : games;
   let failed = 0;
   for (const game of chosen) {
-    // A picture from gamelist.xml, or one chosen on the game's page or put there by hand, is never replaced.
+    // A picture chosen on the game's page or put there by hand, or its box art, is never replaced.
     if (game.cover && !(again && await takenByModule(cmd, game))) continue;
     try {
       await cmd.writeLn(`${game.path} → ${await takeCover(cmd, game)}`);
@@ -33,10 +34,10 @@ retroCover.spec = {
   effect: 'write' as const,
   json: false,
   description:
-    `Take a picture of a console game in ${GAMES} from the game itself: run it for 15 seconds of its own time and keep the most colourful frame, its title screen as a rule, as coverPhoto beneath its file. Without a path, every game that has no picture. A game with a picture of its own, named by gamelist.xml, put in images/ by hand or chosen on its page, keeps it. The retro-cover pipeline runs it on each game put in ${GAMES}`,
-  args: [{ name: 'path', type: 'string' as const, description: "a game's file, or several; none for every game without a picture" }],
+    "Take a picture of a console game from the game itself: run it for 15 seconds of its own time and keep the most colourful frame, its title screen as a rule, as coverPhoto in its node. Without a path, every game that has no picture. A game with a picture of its own, its box art or one chosen on its page or put there by hand, keeps it. A path that is no game of the module's, nor a file in one, is let be. The retro-cover pipeline runs it on each ROM put in a game",
+  args: [{ name: 'path', type: 'string' as const, description: 'a game, its node or its ROM, or several; none for every game without a picture' }],
   flags: [{ name: 'again', type: 'boolean' as const, description: 'take the picture again of a game whose picture the module took before' }],
-  examples: ['retro-cover', 'retro-cover "/groups/users/retro/megadrive/Sonic The Hedgehog 2 (W) (REV01) [!].gen"', 'retro-cover --again'],
+  examples: ['retro-cover', "retro-cover '/archive/games/Sonic The Hedgehog 2 (W) (REV01) [!]'", 'retro-cover --again'],
 };
 
 export default retroCover;

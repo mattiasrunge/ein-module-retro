@@ -4,7 +4,7 @@ import { extensionOf, systemById } from './systems.ts';
 import { entriesOf, extract } from './zip.ts';
 
 /**
- * The game's own file and its bytes, from its file's `bytes`: the file itself, or out of its ZIP
+ * The game's own file and its bytes, from its ROM's `bytes`: the ROM itself, or out of its ZIP
  * archive the one named, else the first the console plays, else the first there is.
  */
 export async function romOf(game: Pick<Game, 'file' | 'entry' | 'family'>, bytes: Uint8Array<ArrayBuffer>): Promise<{ name: string; data: Uint8Array<ArrayBuffer> }> {

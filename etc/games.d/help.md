@@ -1,41 +1,30 @@
-Drop a console's folder of games, or the games' files alone: each file is one
-game, zipped or not. A RetroPie's `roms` folders can be copied across as they
-are.
+Drop the games' files, zipped or not, or a console's folder of them: each file
+becomes a game of its own, named after the file. A RetroPie's `roms` folders can
+be dropped as they are.
 
-#### A folder per console
+#### The files
 
 ```text
-nes/                      .nes .fds .unf .unif .zip
-├── Super Mario Bros. (W).nes
-└── Zelda.zip
-snes/                     .sfc .smc .fig .swc .zip
-└── Super Mario All-Stars (U).sfc
-megadrive/                .md .gen .smd .bin .zip
-└── Sonic The Hedgehog 2 (W) (REV01).md
-mastersystem/             .sms .zip
-└── Alex Kidd in Miracle World (UE).sms
+Super Mario Bros. (W).nes                 .nes .fds .unf .unif
+Super Mario All-Stars (U).sfc             .sfc .smc .fig .swc
+Sonic The Hedgehog 2 (W) (REV01).md       .md .gen .smd, a .bin by its header
+Alex Kidd in Miracle World (UE).sms       .sms
+Zelda.zip                                 a ZIP archive with one of those in it
 ```
 
-`famicom/` and `fds/` count as `nes/`, `sfc/` and `superfamicom/` as `snes/`,
-`genesis/` as `megadrive/`. A file dropped alone is known by its extension, a
-`.bin` by its Mega Drive header.
+A file is known by its extension, a `.bin` by its Mega Drive header, a ZIP
+archive by the game in it. A folder named after a console (`nes/`, `famicom/`,
+`fds/`, `snes/`, `sfc/`, `superfamicom/`, `megadrive/`, `genesis/`,
+`mastersystem/`) gives a game for each such file at its top; what else is in it,
+a scraper's `gamelist.xml` or pictures, is left out.
 
 #### Titles and pictures
 
-```text
-snes/
-├── gamelist.xml          optional, from RetroPie's scraper or Skraper
-└── images/               optional
-    └── Super Mario All-Stars (U).png
-```
-
-- Without `gamelist.xml` a game is named after its file, without its tags: `(U)`
-  USA, `(W)` World, `(REV01)` Rev 1
-- A game `gamelist.xml` says is for one player (`<players>1</players>`) is not
-  hosted for two to play together
-- Without a picture, the game's own title screen is taken as it is uploaded
-- RetroPie's scraper keeps its pictures in
-  `~/.emulationstation/downloaded_images/<console>/`: copy that as `images/`
-
-Several games uploaded at once are shown only if you say so; the filter finds
-them either way, and the pin on a card keeps it on the page.
+- A game is looked up by its checksum in libretro's database as it is added,
+  and called by the name the database knows it by, without its tags; one the
+  database does not know is called after its file: `(U)` USA, `(W)` World,
+  `(REV01)` Rev 1
+- A game the database says is for one player is not hosted for two to play
+  together
+- A game the database knows gets its box art as its picture; one it does not
+  gets its own title screen

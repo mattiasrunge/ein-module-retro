@@ -1,26 +1,19 @@
 name: retro-cover
-description: A console game put in the games folder is looked up in libretro's database, and gets a picture, its box art or else its title screen
+description: A console game's ROM put in its game is looked up in libretro's database, and the game gets a picture, its box art or else its title screen
 
-# Subject is the game's file. `updated` with its sha256 is the upload's end, after the bytes have
+# Subject is a file at the top of a game's node: a game's ROM, or another module's game's file,
+# which both commands let be. `updated` with its sha256 is the upload's end, after the bytes have
 # landed, as an upload or an SFTP put records the sha256 once its last byte is written. The lookup
 # runs first and the picture after it, so a game whose box art it fetched is not run for one. A game
-# looked up before is let be, and a file that is no game (a gamelist.xml, a note) too; the picture
-# is taken only of a game that has none, so a game uploaded again keeps the one it has. Neither the
-# pictures in images/ or beneath a game's file (coverPhoto) nor the databases in .db/ start it.
+# looked up before is let be; the picture is taken only of a game that has none, so a game uploaded
+# again keeps the one it has. Neither a game's picture (coverPhoto) nor its hidden files start it.
 trigger:
   event: updated
   nodeType: file
   match:
-    nodePath: '/groups/users/retro/**'
+    nodePath: '/archive/games/*/*'
   unless:
-    nodePath: [
-      '/groups/users/retro/images/**',
-      '/groups/users/retro/*/images/**',
-      '/groups/users/retro/**/coverPhoto',
-      '/groups/users/retro/**/coverPhoto/**',
-      '/groups/users/retro/.db/**',
-      '/groups/users/retro/**.xml',
-    ]
+    nodePath: ['/archive/games/*/.*', '/archive/games/*/coverPhoto']
   filter: JSON_OUTPUT=1 attrs "$NODE_PATH" | jq -e .sha256 > /dev/null
 
 steps:

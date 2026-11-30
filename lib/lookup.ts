@@ -1,21 +1,21 @@
 /**
  * A game looked up in libretro's database by its ROM's CRC32, which a GoodTools name (`Some Game
- * (W) (REV01) [!].gen`) cannot be matched by: its No-Intro name, year, developer, publisher, genre
- * and players kept on its file, and its box art from libretro-thumbnails. Both are fetched from
- * GitHub, with EiN's `curl`, which only the administrator may run: each console's database once, as
- * the module is set up (`fetchDatabases`, which its `setup.sh` runs), and a known
- * game's box art by its No-Intro name.
+ * (W) (REV01) [!].gen`) cannot be matched by: what the database says of it kept on its node, and
+ * its box art from libretro-thumbnails. Both are fetched from GitHub, with EiN's `curl`, which only
+ * the administrator may run: each console's database once, as the module is set up
+ * (`fetchDatabases`, which its `setup.sh` runs), and a known game's box art by its No-Intro name.
  */
 import type { Command, NodeAttrs } from '@ein/client';
-import type { Game, LookupAttrs } from './api.ts';
-import { GAMES } from './catalog.ts';
+import { dataFolder, type GameAttrs } from '@games/api';
+import type { Game, RetroAttrs } from './api.ts';
+import { MODULE, stemOf, titleOf } from './catalog.ts';
 import { takenByModule } from './covers.ts';
 import { bareRom, crc32, type Known, parseRdb } from './rdb.ts';
 import { readFile, romOf } from './rom.ts';
 import { type System, systemById, SYSTEMS } from './systems.ts';
 
-/** Where the consoles' databases are kept, `<console>.rdb`: hidden in the games folder, so no listing shows them. */
-export const DATABASES = `${GAMES}/.db`;
+/** Where the consoles' databases are kept, `<console>.rdb`: in the module's data folder, which only the administrator writes. */
+export const DATABASES = `${dataFolder(MODULE)}/db`;
 
 /** A console's database in libretro-database. */
 const databaseUrl = (system: System): string => `https://raw.githubusercontent.com/libretro/libretro-database/master/rdb/${encodeURIComponent(system.libretro)}.rdb`;
@@ -36,9 +36,9 @@ async function run(cmd: Command, line: string): Promise<void> {
 }
 
 /**
- * Fetch `url` into `path`: beside it under a name of its own, then moved into place, so nothing
- * ever reads half of it, and two fetching the same file at once each fetch their own rather than
- * wait. False when the server has no such file.
+ * Fetch `url` into `path`: beside it under a hidden name of its own, then moved into place, so
+ * nothing ever reads half of it, and two fetching the same file at once each fetch their own rather
+ * than wait. False when the server has no such file.
  */
 async function download(cmd: Command, url: string, path: string): Promise<boolean> {
   const folder = path.slice(0, path.lastIndexOf('/'));
@@ -72,37 +72,64 @@ export async function fetchDatabases(cmd: Command): Promise<System[]> {
   return fetched;
 }
 
-/** The console's database, by CRC32; fetched now when it is not there, as the fetch at setup failed. */
-async function database(cmd: Command, system: System): Promise<Map<string, Known>> {
+/** The consoles' databases, each read once by those who look games up, by the console's id. */
+export type Databases = Map<string, Map<string, Known>>;
+
+/** The console's database, by CRC32, from `databases` when it was read before; fetched now when it is not there, as the fetch at setup failed. */
+async function database(cmd: Command, system: System, databases: Databases): Promise<Map<string, Known>> {
+  const read = databases.get(system.id);
+  if (read) return read;
   await fetchDatabase(cmd, system);
-  return parseRdb(await readFile(cmd, databasePath(system)));
+  const games = parseRdb(await readFile(cmd, databasePath(system)));
+  databases.set(system.id, games);
+  return games;
 }
+
+/** `attrs` without what is undefined. */
+const defined = <T extends Record<string, unknown>>(attrs: T): Partial<T> =>
+  Object.fromEntries(Object.entries(attrs).filter(([, value]) => value !== undefined)) as Partial<T>;
 
 /**
  * Look `game` up in its console's database by its ROM's CRC32, the ROM's own or, for a file with a
- * header or in a copier's format, the bare ROM's (`bareRom`), and keep on its file what the database
- * says (`LookupAttrs`), with when it looked; none of it for a game the database does not know. A
- * known game whose picture would be its box art, as it has none of a scraper's or chosen on its page,
- * gets that too, unless it has it. Answers what the database knows of it.
+ * header or in a copier's format, the bare ROM's (`bareRom`), and keep on its node what the database
+ * says of it with when it looked: its No-Intro name (`retroName`), and as any game's attributes its
+ * genre, year, developer, publisher and players, and its name made readable (`titleOf`) unless the
+ * node has one a person gave it, one other than those made of its ROM's name or of an earlier
+ * lookup's. A known game whose picture is none, or the one `retro-cover` took from the game, gets
+ * its box art as its picture. Answers what the database knows of it.
  */
-export async function lookUp(cmd: Command, game: Game): Promise<Known | undefined> {
+export async function lookUp(cmd: Command, game: Game, databases: Databases = new Map()): Promise<Known | undefined> {
   const system = systemById(game.family);
   if (!system) throw new Error(`${game.family} is no console the module knows`);
-  const games = await database(cmd, system);
-  const rom = (await romOf(game, await readFile(cmd, game.path))).data;
+  const games = await database(cmd, system, databases);
+  const rom = (await romOf(game, await readFile(cmd, game.rom))).data;
   const bare = bareRom(system.id, rom);
   const known = games.get(crc32(rom)) ?? (bare ? games.get(crc32(bare)) : undefined);
-  const shown = !game.cover || await takenByModule(cmd, game);
-  if (known && shown) await download(cmd, boxartUrl(system, known.name), game.boxartPath);
-  const attrs: { [Key in keyof LookupAttrs]-?: LookupAttrs[Key] | null } = {
+  const made = [titleOf(stemOf(game.entry ?? game.file)), game.official && titleOf(game.official)];
+  const attrs: GameAttrs & { [Key in keyof RetroAttrs]-?: RetroAttrs[Key] | null } = {
     retroName: known?.name ?? null,
-    retroYear: known?.year ?? null,
-    retroDeveloper: known?.developer ?? null,
-    retroPublisher: known?.publisher ?? null,
-    retroGenre: known?.genre ?? null,
-    retroPlayers: known?.players ?? null,
     retroLookup: { at: Date.now(), found: !!known },
+    platform: system.id,
+    ...(known
+      ? defined({
+        name: made.includes(game.title) ? titleOf(known.name) : undefined,
+        genre: known.genre,
+        year: known.year,
+        developer: known.developer,
+        publisher: known.publisher,
+        players: known.players,
+      })
+      : {}),
   };
-  await cmd.sys.vfs.update<NodeAttrs & LookupAttrs>(cmd.access, game.path, { attrs });
+  await cmd.sys.vfs.update<NodeAttrs & GameAttrs & RetroAttrs>(cmd.access, game.path, { attrs });
+  if (known && (!game.cover || await takenByModule(cmd, game))) {
+    // Fetched beside the picture it replaces, which goes only once there is box art to put in its place.
+    const boxart = `${game.path}/.boxart.png`;
+    if (await download(cmd, boxartUrl(system, known.name), boxart)) {
+      if (game.cover) await cmd.sys.vfs.unlink(cmd.access, game.coverPath, game.path, { recursive: true });
+      await run(cmd, `mv ${shq(boxart)} ${shq(game.coverPath)}`);
+      await cmd.sys.vfs.update(cmd.access, game.coverPath, { attrs: { mimetype: 'image/png' } });
+    }
+  }
   return known;
 }

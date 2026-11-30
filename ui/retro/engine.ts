@@ -32,7 +32,7 @@ const STATE_KEYS: Record<string, number> = { F2: SAVE_STATE, F4: LOAD_STATE };
  * whoever else joins it (`net.ts`), where only the host goes back to a saved machine.
  */
 export async function startRetro({ game, kept, demo, ...options }: StartOptions<Game>): Promise<RunningGame> {
-  const rom = await romOf(game, await fetchFile(game.path));
+  const rom = await romOf(game, await fetchFile(game.rom));
   heardCartridge(game, rom.data);
   // The player's keys, which the Keys dialog may change while the game runs (`changed`).
   let keys = keysOf(textOf(kept.find((file) => file.name === KEYS_FILE)));

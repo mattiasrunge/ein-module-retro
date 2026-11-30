@@ -1,0 +1,82 @@
+#!ts
+/** retro-old-games — the console games where the module kept them before games were nodes, each with the name it takes and the id it had. */
+import type { CmdReturn, Command } from '@ein/client';
+import { gameNameOf, GAMES_ROOT } from '@games/api';
+import { type File, type FileAttrs, romOfFile, stemOf, titleOf } from '@retro/catalog';
+import { extensionOf, type System, systemOfFolder, SYSTEMS } from '@retro/systems';
+
+/** Where the games were: a folder for each console, and a game's file by itself. */
+const OLD = '/groups/users/retro';
+
+/** Letters and digits only, lower case, joined by dashes: what a game's id was made of. */
+const slug = (text: string): string => text.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** The files in `path`, and the names of the folders in it, hidden ones left out; none when it is not there. */
+async function listFolder(cmd: Command, path: string): Promise<{ files: File[]; folders: string[] }> {
+  const children = (await cmd.sys.vfs.children<FileAttrs>(cmd.access, path).catch(() => [])).filter((child) => !child.name.startsWith('.'));
+  return {
+    files: children.filter((child) => child.node.type !== 'directory').map((child) => ({
+      name: child.name,
+      path: `${path}/${child.name}`,
+      size: child.node.attrs.size ?? 0,
+      attrs: child.node.attrs,
+    })),
+    folders: children.filter((child) => child.node.type === 'directory').map((child) => child.name),
+  };
+}
+
+/** An old game: its file, its console, and its title, which its id's number among others of the same id followed. */
+type Old = { file: File; system: System; title: string };
+
+const retroOldGames = async (cmd: Command): CmdReturn => {
+  const top = await listFolder(cmd, OLD);
+  const olds: Old[] = [];
+  const add = (file: File, system: System, entry?: string) => {
+    const official = (file.attrs as { retroName?: string }).retroName;
+    olds.push({ file, system, title: titleOf(official ?? stemOf(entry ?? file.name)) });
+  };
+  // Each file of a console's folder by the console's extensions, zipped or not, then each game's file by itself.
+  for (const name of top.folders) {
+    const system = systemOfFolder(name);
+    if (!system) continue;
+    for (const file of (await listFolder(cmd, `${OLD}/${name}`)).files) {
+      if (system.extensions.includes(extensionOf(file.name)) || extensionOf(file.name) === 'zip') add(file, system);
+    }
+  }
+  for (const file of top.files) {
+    const rom = await romOfFile(cmd, file);
+    if (rom) add(file, rom.system, rom.entry);
+  }
+  // Ids as they were: the console and the file's name, the second and on of one id numbered, in the order the games were listed.
+  const order = (old: Old) => SYSTEMS.indexOf(old.system);
+  olds.sort((a, b) => order(a) - order(b) || a.title.localeCompare(b.title) || a.file.path.localeCompare(b.file.path));
+  const seen = new Map<string, number>();
+  // Names as a dropped file's, the second and on of one name `name (2)` and on, past those taken in /archive/games.
+  const taken = new Set((await cmd.sys.vfs.children(cmd.access, GAMES_ROOT).catch(() => [])).map((child) => child.name));
+  const moves = olds.map(({ file, system }) => {
+    const base = `${system.id}-${slug(stemOf(file.name)) || 'game'}`;
+    const count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    const stem = gameNameOf(file.name, 'file');
+    let name = stem;
+    for (let n = 2; taken.has(name); n++) name = `${stem} (${n})`;
+    taken.add(name);
+    return { path: file.path, name, id: count === 1 ? base : `${base}-${count}` };
+  });
+  if (cmd.json) await cmd.writeJSON(moves);
+  else for (const move of moves) await cmd.writeLn(`${move.path}\t${move.name}\t${move.id}`);
+  return 0;
+};
+
+retroOldGames.spec = {
+  name: 'retro-old-games',
+  effect: 'read' as const,
+  description:
+    `List the console games in ${OLD}, where the module kept them before each game was a node in /archive/games, as the module's setup moves them there: each game's file, the name its game takes (its file's name without its extension, numbered when another game has it), and the id it had (the console and the file's name, numbered as the games were listed), which its players' saves are named by. Nothing when the folder is not there`,
+  args: [],
+  flags: [],
+  examples: ['retro-old-games'],
+  returns: 'One line per game, its file, its name and its old id, separated by tabs; with --json, [{ path, name, id }].',
+};
+
+export default retroOldGames;

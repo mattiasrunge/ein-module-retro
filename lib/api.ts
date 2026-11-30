@@ -1,60 +1,53 @@
 import type { Core } from './systems.ts';
 
 /**
- * A game in the games folder, as `retro-games` answers it: what the Games page reads of it (its
- * `GameEntry`), and what the adapter needs to start it: the console's core and the game's file.
+ * A console's game, as `retro-games` answers it: what the Games page reads of it (its
+ * `GameEntry`), and what the adapter needs to start it: the console's core and the game's ROM.
  */
 export type Game = {
-  /** The console's id and the file's name without its extension, in letters and digits: `nes-super-mario-bros-world`. */
+  /** The game's node's name, its file's name without its extension as a rule: `Super Mario Bros. (World)`. */
   id: string;
-  /** The game's name in the console's `gamelist.xml`, else its No-Intro name (`official`) without its tags, else the file's name without its extension and its tags. */
+  /** Its name on its node (`name`), else its No-Intro name (`official`) without its tags, else its ROM's name without its extension and its tags. */
   title: string;
   state: 'installed';
-  /** The game's file, which deleting the game removes. */
+  /** The game's node, `/archive/games/<id>`, which deleting the game removes. */
   path: string;
-  /** The console, the year, the tags of its No-Intro name or else of its file's, and its size, as the Games page shows them under its title. */
+  /** The console, the year, the tags of its No-Intro name or else of its ROM's, and its size, as the Games page shows them under its title. */
   detail: string;
-  /** What `gamelist.xml` says of it, else its genre, developer, publisher and players as libretro's database has them. */
+  /** What its node says of it, else its genre, developer, publisher and players as libretro's database has them. */
   description?: string;
-  /**
-   * Its picture, a path in EiN's tree: the one chosen on its page; else the one `gamelist.xml` names,
-   * or one in the console's `images` folder by the file's name; else its box art (`boxartPath`);
-   * else the one `retro-cover` took from the game (`coverPath`).
-   */
+  /** Its picture, `coverPhoto` in its node, when it has one: chosen on its page, its box art, or the one `retro-cover` took from the game. */
   cover?: string;
-  /** Where the module's own picture of it goes, `coverPhoto` beneath its file: `retro-cover` takes it from the game, and the game's page from the frame on the screen. */
+  /** Where its picture goes, `coverPhoto` in its node: `retro-lookup`'s box art, `retro-cover`'s from the game, and the game's page's from the frame on the screen. */
   coverPath: string;
-  /** Where its box art from libretro-thumbnails goes, `images/<file>-boxart.png` in its folder, which `retro-lookup` fetches. */
-  boxartPath: string;
   /** Its name in No-Intro's naming, the tags in it, which libretro's database knows it by: `Sonic The Hedgehog 2 (World) (Rev A)`. */
   official?: string;
-  /**
-   * When it came out, who made it and published it, what kind of game it is and the most who play it
-   * at once: from `gamelist.xml`, else from libretro's database; but its genre from libretro's
-   * database first, whose names the Games page's other modules use too, else from `gamelist.xml`.
-   */
-  year?: string;
+  /** When it came out, who made it and published it, what kind of game it is and the most who play it at once, as its node says. */
+  year?: number;
   developer?: string;
   publisher?: string;
   genre?: string;
   players?: number;
+  /** The console's id (`SYSTEMS`), what it was made for. */
+  platform: string;
   /** When `retro-lookup` looked it up in libretro's database, and whether it was there; none before. */
   lookup?: Lookup;
-  /** The console's id (`SYSTEMS`), the family a dropped file is offered to. */
+  /** The console's id, the family a dropped file is offered to. */
   family: string;
   /** The core that plays it. */
   core: Core;
-  /** The file's name, a ZIP archive's or the game's own. */
+  /** The ROM's name in the node, a ZIP archive's or the game's own, and its path. */
   file: string;
-  /** In a ZIP archive, the file in it that is the game, when the module could tell which; else the adapter picks it. */
+  rom: string;
+  /** In a ZIP archive, the file in it that is the game. */
   entry?: string;
-  /** Bytes, the file's. */
+  /** Bytes, the ROM's. */
   size: number;
-  /** Nothing dropped goes into a game, a file of its own. */
+  /** Nothing dropped goes into a game, a ROM of its own. */
   sealed: true;
   /** What it is hosted on, the one map a console's game has: the console, `Mega Drive`. */
   maps: [string];
-  /** Whether two may play it together from their own computers: unless its `gamelist.xml` or libretro's database says it is for one player. */
+  /** Whether two may play it together from their own computers: unless its node says it is for one player. */
   hostable: boolean;
 };
 
@@ -62,16 +55,11 @@ export type Game = {
 export type Lookup = { at: number; found: boolean };
 
 /**
- * What `retro-lookup` keeps on a game's file, from libretro's database: its No-Intro name, year,
- * developer, publisher, genre and the most who play it at once, those the database has; and when it
- * looked, so a game the database does not know is not asked for again.
+ * What only this module keeps on a game's node, beside what any game's says (`GameAttrs`), which
+ * `retro-lookup` writes from libretro's database: its No-Intro name, and when it looked, so a game the
+ * database does not know is not asked for again.
  */
-export type LookupAttrs = {
+export type RetroAttrs = {
   retroName?: string;
-  retroYear?: number;
-  retroDeveloper?: string;
-  retroPublisher?: string;
-  retroGenre?: string;
-  retroPlayers?: number;
   retroLookup?: Lookup;
 };

@@ -28,7 +28,7 @@ async function captureFrame(cmd: Command, game: Game): Promise<{ width: number; 
     readFile(cmd, `${MODULE}/assets/${game.core}.js`),
     readFile(cmd, `${MODULE}/assets/${game.core}.wasm`),
     readFile(cmd, `${MODULE}/lib/capture-worker.ts`),
-    readFile(cmd, game.path),
+    readFile(cmd, game.rom),
   ]);
   const rom = await romOf(game, bytes);
   const glue = URL.createObjectURL(new Blob([glueText], { type: 'text/javascript' }));
@@ -57,7 +57,7 @@ async function captureFrame(cmd: Command, game: Game): Promise<{ width: number; 
 
 /**
  * Take a picture of `game` from the game itself, its title screen as a rule, and keep it as its
- * cover: `coverPhoto` beneath its file (`coverPath`), in place of the one taken before.
+ * cover: `coverPhoto` in its node (`coverPath`), in place of the one taken before.
  */
 export async function takeCover(cmd: Command, game: Game): Promise<string> {
   const { width, height, rgba } = await captureFrame(cmd, game);

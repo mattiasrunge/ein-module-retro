@@ -2,8 +2,8 @@
 /** retro-lookup — look console games up in libretro's database by their checksum: their names, years, makers and box art. */
 import type { CmdReturn, Command } from '@ein/client';
 import { collectUnknownFlags, parseArgs, reportUnknownFlags } from '@ein/client';
-import { findGames, GAMES } from '@retro/catalog';
-import { DATABASES, fetchDatabases, lookUp } from '@retro/lookup';
+import { findGames, gameNodeOf } from '@retro/catalog';
+import { DATABASES, type Databases, fetchDatabases, lookUp } from '@retro/lookup';
 
 const retroLookup = async (cmd: Command): CmdReturn => {
   const unknown: string[] = [];
@@ -22,18 +22,20 @@ const retroLookup = async (cmd: Command): CmdReturn => {
   }
   const paths = flags._.map(String);
   const again = flags.again === true;
+  // A game by its node or by a file in it; a path in another module's game is let be.
+  const nodes = paths.map(gameNodeOf);
+  const astray = paths.filter((_, index) => nodes[index] === undefined);
+  for (const path of astray) await cmd.writeError(`retro-lookup: ${path} is no game, nor a file in one\n`);
   const games = await findGames(cmd);
-  const chosen = paths.length > 0 ? games.filter((game) => paths.includes(game.path)) : games;
-  for (const path of paths.filter((path) => !games.some((game) => game.path === path))) {
-    await cmd.writeError(`retro-lookup: ${path} is no game in ${GAMES}\n`);
-  }
+  const chosen = paths.length > 0 ? games.filter((game) => nodes.includes(game.path)) : games;
+  const databases: Databases = new Map();
   let failed = 0;
   const looked: { path: string; name: string | null }[] = [];
   for (const game of chosen) {
     // A game looked up before, found or not, is not asked for again unless asked to.
     if (game.lookup && !again) continue;
     try {
-      const known = await lookUp(cmd, game);
+      const known = await lookUp(cmd, game, databases);
       looked.push({ path: game.path, name: known?.name ?? null });
       if (!cmd.json) await cmd.writeLn(`${game.path} → ${known ? known.name : 'not in the database'}`);
     } catch (error) {
@@ -42,7 +44,7 @@ const retroLookup = async (cmd: Command): CmdReturn => {
     }
   }
   if (cmd.json) await cmd.writeJSON(looked);
-  return failed > 0 || chosen.length < paths.length ? 1 : 0;
+  return failed > 0 || astray.length > 0 ? 1 : 0;
 };
 
 retroLookup.spec = {
@@ -50,15 +52,15 @@ retroLookup.spec = {
   admin: true,
   effect: 'write' as const,
   description:
-    `Look a console game in ${GAMES} up in libretro's database by its ROM's CRC32 and keep on its file its No-Intro name, year, developer, publisher, genre and the most who play it at once (retroName, retroYear, retroDeveloper, retroPublisher, retroGenre, retroPlayers), with when it looked (retroLookup), which the game's listing reads after its gamelist.xml. A game the database knows and that has no picture of a scraper's or chosen on its page gets its box art from libretro-thumbnails, as images/<file>-boxart.png. Without a path, every game not looked up yet. The consoles' databases are fetched from GitHub into ${DATABASES} as the module is set up (--databases, which its setup.sh runs), or as a game is looked up when that failed; a game is looked up once, found or not, unless --again. The retro-cover pipeline runs it on each game put in ${GAMES}`,
-  args: [{ name: 'path', type: 'string' as const, description: "a game's file, or several; none for every game not looked up yet" }],
+    `Look a console game up in libretro's database by its ROM's CRC32 and keep on its node what the database says of it: its No-Intro name (retroName) and, as any game's attributes, its genre, year, developer, publisher and the most who play it at once, and its name made readable unless a person gave it one; with when it looked (retroLookup). A game the database knows whose picture is none, or the one retro-cover took from the game, gets its box art from libretro-thumbnails as its picture, coverPhoto in its node. Without a path, every game not looked up yet. The consoles' databases are fetched from GitHub into ${DATABASES} as the module is set up (--databases, which its setup.sh runs), or as a game is looked up when that failed; a game is looked up once, found or not, unless --again. A path in another module's game is let be. The retro-cover pipeline runs it on each ROM put in a game`,
+  args: [{ name: 'path', type: 'string' as const, description: 'a game, its node or its ROM, or several; none for every game not looked up yet' }],
   flags: [
     { name: 'again', type: 'boolean' as const, description: 'look the games up even when they were looked up before' },
     { name: 'databases', type: 'boolean' as const, description: "fetch each console's database that is not here yet, and look no game up" },
   ],
   returns:
-    'One line per game looked up: its file and its No-Intro name, or that the database does not know it; with --json, [{ path, name }], name null for a game the database does not know. With --databases, the databases fetched now, by console.',
-  examples: ['retro-lookup', 'retro-lookup "/groups/users/retro/megadrive/Sonic The Hedgehog 2 (W) (REV01) [!].gen"', 'retro-lookup --again', 'retro-lookup --databases'],
+    'One line per game looked up: its node and its No-Intro name, or that the database does not know it; with --json, [{ path, name }], name null for a game the database does not know. With --databases, the databases fetched now, by console.',
+  examples: ['retro-lookup', "retro-lookup '/archive/games/Sonic The Hedgehog 2 (W) (REV01) [!]'", 'retro-lookup --again', 'retro-lookup --databases'],
 };
 
 export default retroLookup;
