@@ -1,11 +1,11 @@
 /**
  * EmulationStation's `gamelist.xml`, which RetroPie's scrapers and Skraper write in a console's
- * folder: for each game, by its file's path, its name, what it is, its picture, when it came out
- * and how many play it. Read with regular expressions, as the file is flat and written by tools, not by hand.
+ * folder: for each game, by its file's path, its name, what it is, its picture, when it came out,
+ * who made and published it, its genre and how many play it. Read with regular expressions, as the file is flat and written by tools, not by hand.
  */
 
 /** What a console's `gamelist.xml` says of one game. */
-export type Listed = { name?: string; description?: string; image?: string; year?: string; players?: number };
+export type Listed = { name?: string; description?: string; image?: string; year?: string; developer?: string; publisher?: string; genre?: string; players?: number };
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
@@ -37,6 +37,9 @@ export function parseGamelist(xml: string): Map<string, Listed> {
       description: element(game, 'desc'),
       image: element(game, 'image') ?? element(game, 'thumbnail'),
       year: date && /^\d{4}/.test(date) ? date.slice(0, 4) : undefined,
+      developer: element(game, 'developer'),
+      publisher: element(game, 'publisher'),
+      genre: element(game, 'genre'),
       players: players ? Number(players) : undefined,
     });
   }

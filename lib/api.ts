@@ -28,7 +28,11 @@ export type Game = {
   boxartPath: string;
   /** Its name in No-Intro's naming, the tags in it, which libretro's database knows it by: `Sonic The Hedgehog 2 (World) (Rev A)`. */
   official?: string;
-  /** When it came out, who made it and published it, what kind of game it is and the most who play it at once: from `gamelist.xml`, else from libretro's database. */
+  /**
+   * When it came out, who made it and published it, what kind of game it is and the most who play it
+   * at once: from `gamelist.xml`, else from libretro's database; but its genre from libretro's
+   * database first, whose names the Games page's other modules use too, else from `gamelist.xml`.
+   */
   year?: string;
   developer?: string;
   publisher?: string;
