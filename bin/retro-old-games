@@ -25,15 +25,20 @@ async function listFolder(cmd: Command, path: string): Promise<{ files: File[]; 
   };
 }
 
-/** An old game: its file, its console, and its title, which its id's number among others of the same id followed. */
-type Old = { file: File; system: System; title: string };
+/**
+ * An old game: its file, its console, its title, which its id's number among others of the same id
+ * followed, and where the box art an earlier lookup fetched for it would be, `images/<name>-boxart.png`
+ * beside it by its No-Intro name or its file's.
+ */
+type Old = { file: File; system: System; title: string; art: string };
 
 const retroOldGames = async (cmd: Command): CmdReturn => {
   const top = await listFolder(cmd, OLD);
   const olds: Old[] = [];
   const add = (file: File, system: System, entry?: string) => {
     const official = (file.attrs as { retroName?: string }).retroName;
-    olds.push({ file, system, title: titleOf(official ?? stemOf(entry ?? file.name)) });
+    const folder = file.path.slice(0, file.path.lastIndexOf('/'));
+    olds.push({ file, system, title: titleOf(official ?? stemOf(entry ?? file.name)), art: `${folder}/images/${official ?? stemOf(entry ?? file.name)}-boxart.png` });
   };
   // Each file of a console's folder by the console's extensions, zipped or not, then each game's file by itself.
   for (const name of top.folders) {
@@ -53,7 +58,7 @@ const retroOldGames = async (cmd: Command): CmdReturn => {
   const seen = new Map<string, number>();
   // Names as a dropped file's, the second and on of one name `name (2)` and on, past those taken in /archive/games.
   const taken = new Set((await cmd.sys.vfs.children(cmd.access, GAMES_ROOT).catch(() => [])).map((child) => child.name));
-  const moves = olds.map(({ file, system }) => {
+  const moves = await Promise.all(olds.map(async ({ file, system, art }) => {
     const base = `${system.id}-${slug(stemOf(file.name)) || 'game'}`;
     const count = (seen.get(base) ?? 0) + 1;
     seen.set(base, count);
@@ -61,10 +66,11 @@ const retroOldGames = async (cmd: Command): CmdReturn => {
     let name = stem;
     for (let n = 2; taken.has(name); n++) name = `${stem} (${n})`;
     taken.add(name);
-    return { path: file.path, name, id: count === 1 ? base : `${base}-${count}` };
-  });
+    const boxart = await cmd.sys.vfs.exists(cmd.access, art) ? art : '';
+    return { path: file.path, name, id: count === 1 ? base : `${base}-${count}`, boxart };
+  }));
   if (cmd.json) await cmd.writeJSON(moves);
-  else for (const move of moves) await cmd.writeLn(`${move.path}\t${move.name}\t${move.id}`);
+  else for (const move of moves) await cmd.writeLn(`${move.path}\t${move.name}\t${move.id}\t${move.boxart}`);
   return 0;
 };
 
@@ -72,11 +78,11 @@ retroOldGames.spec = {
   name: 'retro-old-games',
   effect: 'read' as const,
   description:
-    `List the console games in ${OLD}, where the module kept them before each game was a node in /archive/games, as the module's setup moves them there: each game's file, the name its game takes (its file's name without its extension, numbered when another game has it), and the id it had (the console and the file's name, numbered as the games were listed), which its players' saves are named by. Nothing when the folder is not there`,
+    `List the console games in ${OLD}, where the module kept them before each game was a node in /archive/games, as the module's setup moves them there: each game's file, the name its game takes (its file's name without its extension, numbered when another game has it), and the id it had (the console and the file's name, numbered as the games were listed), which its players' saves are named by, and the box art an earlier lookup fetched for it, when there is any. Nothing when the folder is not there`,
   args: [],
   flags: [],
   examples: ['retro-old-games'],
-  returns: 'One line per game, its file, its name and its old id, separated by tabs; with --json, [{ path, name, id }].',
+  returns: 'One line per game, its file, its name, its old id and its box art (empty for none), separated by tabs; with --json, [{ path, name, id, boxart }].',
 };
 
 export default retroOldGames;

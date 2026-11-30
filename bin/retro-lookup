@@ -2,12 +2,12 @@
 /** retro-lookup — look console games up in libretro's database by their checksum: their names, years, makers and box art. */
 import type { CmdReturn, Command } from '@ein/client';
 import { collectUnknownFlags, parseArgs, reportUnknownFlags } from '@ein/client';
-import { findGames, gameNodeOf } from '@retro/catalog';
-import { DATABASES, type Databases, fetchDatabases, lookUp } from '@retro/lookup';
+import { findGame, findGames, gameNodeOf } from '@retro/catalog';
+import { DATABASES, type Databases, fetchDatabases, keptLookup, lookUp } from '@retro/lookup';
 
 const retroLookup = async (cmd: Command): CmdReturn => {
   const unknown: string[] = [];
-  const flags = parseArgs(cmd.args, { boolean: ['again', 'databases'], unknown: collectUnknownFlags(unknown) });
+  const flags = parseArgs(cmd.args, { boolean: ['again', 'databases', 'kept'], string: ['art'], unknown: collectUnknownFlags(unknown) });
   if (await reportUnknownFlags(cmd, unknown)) return 1;
   if (flags.databases === true) {
     try {
@@ -26,11 +26,24 @@ const retroLookup = async (cmd: Command): CmdReturn => {
   const nodes = paths.map(gameNodeOf);
   const astray = paths.filter((_, index) => nodes[index] === undefined);
   for (const path of astray) await cmd.writeError(`retro-lookup: ${path} is no game, nor a file in one\n`);
-  const games = await findGames(cmd);
-  const chosen = paths.length > 0 ? games.filter((game) => nodes.includes(game.path)) : games;
+  // The games named, each read alone; else every game.
+  const named = [...new Set(nodes.filter((node): node is string => node !== undefined))];
+  const chosen = paths.length > 0 ? (await Promise.all(named.map((node) => findGame(cmd, node)))).flat() : await findGames(cmd);
   const databases: Databases = new Map();
   let failed = 0;
   const looked: { path: string; name: string | null }[] = [];
+  if (flags.kept === true) {
+    for (const game of chosen) {
+      try {
+        const had = await keptLookup(cmd, game, flags.art ? String(flags.art) : undefined);
+        if (!cmd.json) await cmd.writeLn(`${game.path} ${had ? 'keeps its earlier lookup' : 'had no lookup to keep'}`);
+      } catch (error) {
+        failed++;
+        await cmd.writeError(`retro-lookup: ${game.path}: ${error instanceof Error ? error.message : error}\n`);
+      }
+    }
+    return failed > 0 || astray.length > 0 ? 1 : 0;
+  }
   for (const game of chosen) {
     // A game looked up before, found or not, is not asked for again unless asked to.
     if (game.lookup && !again) continue;
@@ -57,6 +70,17 @@ retroLookup.spec = {
   flags: [
     { name: 'again', type: 'boolean' as const, description: 'look the games up even when they were looked up before' },
     { name: 'databases', type: 'boolean' as const, description: "fetch each console's database that is not here yet, and look no game up" },
+    {
+      name: 'kept',
+      type: 'boolean' as const,
+      description:
+        "keep on each game what an earlier lookup kept on its ROM file before games were nodes, as a lookup keeps it, without looking it up again; the module's setup does it for each game it moves",
+    },
+    {
+      name: 'art',
+      type: 'string' as const,
+      description: "with --kept, the box art that lookup fetched, which becomes the game's picture when it has none but the title screen",
+    },
   ],
   returns:
     'One line per game looked up: its node and its No-Intro name, or that the database does not know it; with --json, [{ path, name }], name null for a game the database does not know. With --databases, the databases fetched now, by console.',

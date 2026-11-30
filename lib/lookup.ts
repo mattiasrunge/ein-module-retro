@@ -7,7 +7,7 @@
  */
 import type { Command, NodeAttrs } from '@ein/client';
 import { dataFolder, type GameAttrs } from '@games/api';
-import type { Game, RetroAttrs } from './api.ts';
+import type { Game, Lookup, RetroAttrs } from './api.ts';
 import { MODULE, stemOf, titleOf } from './catalog.ts';
 import { takenByModule } from './covers.ts';
 import { bareRom, crc32, type Known, parseRdb } from './rdb.ts';
@@ -90,6 +90,29 @@ const defined = <T extends Record<string, unknown>>(attrs: T): Partial<T> =>
   Object.fromEntries(Object.entries(attrs).filter(([, value]) => value !== undefined)) as Partial<T>;
 
 /**
+ * What a lookup of `game`, a game of `system`'s, keeps on its node when the database knows it as
+ * `known`, or does not, looked up `at`: see `lookUp`.
+ */
+function lookedUp(game: Game, system: System, known: Known | undefined, at: number): GameAttrs & { [Key in keyof RetroAttrs]-?: RetroAttrs[Key] | null } {
+  const made = [titleOf(stemOf(game.entry ?? game.file)), game.official && titleOf(game.official)];
+  return {
+    retroName: known?.name ?? null,
+    retroLookup: { at, found: !!known },
+    platform: system.id,
+    ...(known
+      ? defined({
+        name: made.includes(game.title) ? titleOf(known.name) : undefined,
+        genre: known.genre,
+        year: known.year,
+        developer: known.developer,
+        publisher: known.publisher,
+        players: known.players,
+      })
+      : {}),
+  };
+}
+
+/**
  * Look `game` up in its console's database by its ROM's CRC32, the ROM's own or, for a file with a
  * header or in a copier's format, the bare ROM's (`bareRom`), and keep on its node what the database
  * says of it with when it looked: its No-Intro name (`retroName`), and as any game's attributes its
@@ -105,23 +128,7 @@ export async function lookUp(cmd: Command, game: Game, databases: Databases = ne
   const rom = (await romOf(game, await readFile(cmd, game.rom))).data;
   const bare = bareRom(system.id, rom);
   const known = games.get(crc32(rom)) ?? (bare ? games.get(crc32(bare)) : undefined);
-  const made = [titleOf(stemOf(game.entry ?? game.file)), game.official && titleOf(game.official)];
-  const attrs: GameAttrs & { [Key in keyof RetroAttrs]-?: RetroAttrs[Key] | null } = {
-    retroName: known?.name ?? null,
-    retroLookup: { at: Date.now(), found: !!known },
-    platform: system.id,
-    ...(known
-      ? defined({
-        name: made.includes(game.title) ? titleOf(known.name) : undefined,
-        genre: known.genre,
-        year: known.year,
-        developer: known.developer,
-        publisher: known.publisher,
-        players: known.players,
-      })
-      : {}),
-  };
-  await cmd.sys.vfs.update<NodeAttrs & GameAttrs & RetroAttrs>(cmd.access, game.path, { attrs });
+  await cmd.sys.vfs.update<NodeAttrs & GameAttrs & RetroAttrs>(cmd.access, game.path, { attrs: lookedUp(game, system, known, Date.now()) });
   if (known && (!game.cover || await takenByModule(cmd, game))) {
     // Fetched beside the picture it replaces, which goes only once there is box art to put in its place.
     const boxart = `${game.path}/.boxart.png`;
@@ -132,4 +139,51 @@ export async function lookUp(cmd: Command, game: Game, databases: Databases = ne
     }
   }
   return known;
+}
+
+/**
+ * What a lookup kept on a game's ROM file before each game was a node: the No-Intro name and what
+ * the database said, by the attributes it wrote there, and when it looked.
+ */
+type KeptOnFile = {
+  retroName?: string | null;
+  retroYear?: number | null;
+  retroDeveloper?: string | null;
+  retroPublisher?: string | null;
+  retroGenre?: string | null;
+  retroPlayers?: number | null;
+  retroLookup?: Lookup;
+};
+
+/**
+ * Keep on `game`'s node what an earlier lookup kept on its ROM file (`KeptOnFile`), as `lookUp`
+ * keeps it, without reading the ROM again; the file is left as it is, as a change to it would start
+ * the module's pipeline on it. With `art`, the box art that
+ * lookup fetched, it is the game's picture when it has none, or only the one `retro-cover` took.
+ * What the module's setup does with each game it moves into a node. Answers whether there was a
+ * lookup to keep.
+ */
+export async function keptLookup(cmd: Command, game: Game, art?: string): Promise<boolean> {
+  const system = systemById(game.family);
+  if (!system) throw new Error(`${game.family} is no console the module knows`);
+  const kept = (await cmd.sys.vfs.get<NodeAttrs & KeptOnFile>(cmd.access, game.rom)).attrs;
+  if (!kept.retroLookup) return false;
+  const known: Known | undefined = kept.retroLookup.found && kept.retroName
+    ? {
+      name: kept.retroName,
+      ...defined({
+        year: kept.retroYear ?? undefined,
+        developer: kept.retroDeveloper ?? undefined,
+        publisher: kept.retroPublisher ?? undefined,
+        genre: kept.retroGenre ?? undefined,
+        players: kept.retroPlayers ?? undefined,
+      }),
+    }
+    : undefined;
+  await cmd.sys.vfs.update<NodeAttrs & GameAttrs & RetroAttrs>(cmd.access, game.path, { attrs: lookedUp(game, system, known, kept.retroLookup.at) });
+  if (art && await cmd.sys.vfs.exists(cmd.access, art) && (!game.cover || await takenByModule(cmd, game))) {
+    if (game.cover) await cmd.sys.vfs.unlink(cmd.access, game.coverPath, game.path, { recursive: true });
+    await run(cmd, `mv ${shq(art)} ${shq(game.coverPath)}`);
+  }
+  return true;
 }

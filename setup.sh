@@ -5,13 +5,12 @@
 #
 # Once, on an installation that kept the games in /groups/users/retro, a file each: the databases
 # move to the module's data folder first; each game's file becomes a game in /archive/games named
-# after it, its players' saves named by the id it had renamed with it (retro-old-games says both);
-# each game is looked up again in the databases, as what an earlier lookup kept was on its file, and
-# a game with no picture but the title screen the module took gets its box art; and the folder goes,
-# with the box art an earlier lookup kept in images/, fetched again as the games' pictures, and what
-# is left of servers and fetches; anything else left in it keeps it, for a person to look at.
-# A setup that runs out of time before the lookups are done goes on with them at the next. Without
-# that folder it does nothing.
+# after it, its players' saves named by the id it had renamed with it, and what an earlier lookup
+# kept on its file, with the box art it fetched into images/, goes on the game, without looking it up
+# again (retro-old-games says each game's name, old id and box art); and the folder goes, with box
+# art no game took and what is left of servers and fetches; anything else left in it keeps it, for a
+# person to look at. A setup that runs out of time goes on with the games still there at the next.
+# Without that folder it does nothing.
 old=/groups/users/retro
 data=/var/lib/games/retro
 if [ -d "$old/.db" ]; then
@@ -25,10 +24,15 @@ fi
 retro-lookup --databases
 
 if [ -d "$old" ]; then
-  retro-old-games | while IFS=$'\t' read -r path name id; do
-    games-adopt retro "$path" "$name" --id "$id"
+  retro-old-games | while IFS=$'\t' read -r path name id boxart; do
+    if games-adopt retro "$path" "$name" --id "$id"; then
+      if [ -n "$boxart" ]; then
+        retro-lookup --kept "/archive/games/$name" --art "$boxart"
+      else
+        retro-lookup --kept "/archive/games/$name"
+      fi
+    fi
   done
-  retro-lookup
 
   for art in "$old"/images/*-boxart.png; do
     if [ -f "$art" ]; then rm "$art"; fi

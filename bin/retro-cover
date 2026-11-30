@@ -2,7 +2,7 @@
 /** retro-cover — take a picture of a console game from the game itself, its title screen as a rule. */
 import type { CmdReturn, Command } from '@ein/client';
 import { collectUnknownFlags, parseArgs, reportUnknownFlags } from '@ein/client';
-import { findGames, gameNodeOf } from '@retro/catalog';
+import { findGame, findGames, gameNodeOf } from '@retro/catalog';
 import { takeCover, takenByModule } from '@retro/covers';
 
 const retroCover = async (cmd: Command): CmdReturn => {
@@ -12,8 +12,9 @@ const retroCover = async (cmd: Command): CmdReturn => {
   // A game by its node or by a file in it; a path in no game of the module's is let be.
   const nodes = flags._.map((path) => gameNodeOf(String(path)));
   const again = flags.again === true;
-  const games = await findGames(cmd);
-  const chosen = nodes.length > 0 ? games.filter((game) => nodes.includes(game.path)) : games;
+  // The games named, each read alone; else every game.
+  const named = [...new Set(nodes.filter((node): node is string => node !== undefined))];
+  const chosen = nodes.length > 0 ? (await Promise.all(named.map((node) => findGame(cmd, node)))).flat() : await findGames(cmd);
   let failed = 0;
   for (const game of chosen) {
     // A picture chosen on the game's page or put there by hand, or its box art, is never replaced.
