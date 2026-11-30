@@ -2,8 +2,9 @@
  * A game looked up in libretro's database by its ROM's CRC32, which a GoodTools name (`Some Game
  * (W) (REV01) [!].gen`) cannot be matched by: its No-Intro name, year, developer, publisher, genre
  * and players kept on its file, and its box art from libretro-thumbnails. Both are fetched from
- * GitHub, with EiN's `curl`, which only the administrator may run: the console's database once, the
- * first time one of its games is looked up, and a known game's box art by its No-Intro name.
+ * GitHub, with EiN's `curl`, which only the administrator may run: each console's database once, as
+ * the module is installed (`fetchDatabases`, which the retro-databases service runs), and a known
+ * game's box art by its No-Intro name.
  */
 import type { Command, NodeAttrs } from '@ein/client';
 import type { Game, LookupAttrs } from './api.ts';
@@ -11,7 +12,7 @@ import { GAMES } from './catalog.ts';
 import { takenByModule } from './covers.ts';
 import { bareRom, crc32, type Known, parseRdb } from './rdb.ts';
 import { readFile, romOf } from './rom.ts';
-import { type System, systemById } from './systems.ts';
+import { type System, systemById, SYSTEMS } from './systems.ts';
 
 /** Where the consoles' databases are kept, `<console>.rdb`: hidden in the games folder, so no listing shows them. */
 export const DATABASES = `${GAMES}/.db`;
@@ -36,8 +37,8 @@ async function run(cmd: Command, line: string): Promise<void> {
 
 /**
  * Fetch `url` into `path`: beside it under a name of its own, then moved into place, so nothing
- * ever reads half of it, and a step looking up another game of the same console at the same time
- * fetches its own rather than waits. False when the server has no such file.
+ * ever reads half of it, and two fetching the same file at once each fetch their own rather than
+ * wait. False when the server has no such file.
  */
 async function download(cmd: Command, url: string, path: string): Promise<boolean> {
   const folder = path.slice(0, path.lastIndexOf('/'));
@@ -53,13 +54,28 @@ async function download(cmd: Command, url: string, path: string): Promise<boolea
   return true;
 }
 
-/** The console's database, by CRC32, fetched into `DATABASES` the first time it is asked for. */
+/** Where the console's database is kept. */
+const databasePath = (system: System): string => `${DATABASES}/${system.id}.rdb`;
+
+/** Fetch the console's database into `DATABASES` unless it is there; whether it was fetched now. */
+async function fetchDatabase(cmd: Command, system: System): Promise<boolean> {
+  const path = databasePath(system);
+  if (await cmd.sys.vfs.exists(cmd.access, path)) return false;
+  if (!await download(cmd, databaseUrl(system), path)) throw new Error(`libretro-database has no ${system.libretro}`);
+  return true;
+}
+
+/** Fetch the database of every console the module plays that is not in `DATABASES` yet; the consoles fetched now. */
+export async function fetchDatabases(cmd: Command): Promise<System[]> {
+  const fetched: System[] = [];
+  for (const system of SYSTEMS) if (await fetchDatabase(cmd, system)) fetched.push(system);
+  return fetched;
+}
+
+/** The console's database, by CRC32; fetched now when it is not there, as the fetch at install failed. */
 async function database(cmd: Command, system: System): Promise<Map<string, Known>> {
-  const path = `${DATABASES}/${system.id}.rdb`;
-  if (!await cmd.sys.vfs.exists(cmd.access, path) && !await download(cmd, databaseUrl(system), path)) {
-    throw new Error(`libretro-database has no ${system.libretro}`);
-  }
-  return parseRdb(await readFile(cmd, path));
+  await fetchDatabase(cmd, system);
+  return parseRdb(await readFile(cmd, databasePath(system)));
 }
 
 /**

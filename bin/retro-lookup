@@ -3,12 +3,23 @@
 import type { CmdReturn, Command } from '@ein/client';
 import { collectUnknownFlags, parseArgs, reportUnknownFlags } from '@ein/client';
 import { findGames, GAMES } from '@retro/catalog';
-import { DATABASES, lookUp } from '@retro/lookup';
+import { DATABASES, fetchDatabases, lookUp } from '@retro/lookup';
 
 const retroLookup = async (cmd: Command): CmdReturn => {
   const unknown: string[] = [];
-  const flags = parseArgs(cmd.args, { boolean: ['again'], unknown: collectUnknownFlags(unknown) });
+  const flags = parseArgs(cmd.args, { boolean: ['again', 'databases'], unknown: collectUnknownFlags(unknown) });
   if (await reportUnknownFlags(cmd, unknown)) return 1;
+  if (flags.databases === true) {
+    try {
+      const fetched = await fetchDatabases(cmd);
+      if (cmd.json) await cmd.writeJSON(fetched.map((system) => system.id));
+      else for (const system of fetched) await cmd.writeLn(`${DATABASES}/${system.id}.rdb ← ${system.libretro}`);
+      return 0;
+    } catch (error) {
+      await cmd.writeError(`retro-lookup: ${error instanceof Error ? error.message : error}\n`);
+      return 1;
+    }
+  }
   const paths = flags._.map(String);
   const again = flags.again === true;
   const games = await findGames(cmd);
@@ -39,12 +50,15 @@ retroLookup.spec = {
   admin: true,
   effect: 'write' as const,
   description:
-    `Look a console game in ${GAMES} up in libretro's database by its ROM's CRC32 and keep on its file its No-Intro name, year, developer, publisher, genre and the most who play it at once (retroName, retroYear, retroDeveloper, retroPublisher, retroGenre, retroPlayers), with when it looked (retroLookup), which the game's listing reads after its gamelist.xml. A game the database knows and that has no picture of a scraper's or chosen on its page gets its box art from libretro-thumbnails, as images/<file>-boxart.png. Without a path, every game not looked up yet. The console's database is fetched from GitHub into ${DATABASES} the first time one of its games is looked up; a game is looked up once, found or not, unless --again. The retro-cover pipeline runs it on each game put in ${GAMES}`,
+    `Look a console game in ${GAMES} up in libretro's database by its ROM's CRC32 and keep on its file its No-Intro name, year, developer, publisher, genre and the most who play it at once (retroName, retroYear, retroDeveloper, retroPublisher, retroGenre, retroPlayers), with when it looked (retroLookup), which the game's listing reads after its gamelist.xml. A game the database knows and that has no picture of a scraper's or chosen on its page gets its box art from libretro-thumbnails, as images/<file>-boxart.png. Without a path, every game not looked up yet. The consoles' databases are fetched from GitHub into ${DATABASES} as the module is installed (--databases, which the retro-databases service runs), or as a game is looked up when that failed; a game is looked up once, found or not, unless --again. The retro-cover pipeline runs it on each game put in ${GAMES}`,
   args: [{ name: 'path', type: 'string' as const, description: "a game's file, or several; none for every game not looked up yet" }],
-  flags: [{ name: 'again', type: 'boolean' as const, description: 'look the games up even when they were looked up before' }],
+  flags: [
+    { name: 'again', type: 'boolean' as const, description: 'look the games up even when they were looked up before' },
+    { name: 'databases', type: 'boolean' as const, description: "fetch each console's database that is not here yet, and look no game up" },
+  ],
   returns:
-    'One line per game looked up: its file and its No-Intro name, or that the database does not know it; with --json, [{ path, name }], name null for a game the database does not know.',
-  examples: ['retro-lookup', 'retro-lookup "/groups/users/retro/megadrive/Sonic The Hedgehog 2 (W) (REV01) [!].gen"', 'retro-lookup --again'],
+    'One line per game looked up: its file and its No-Intro name, or that the database does not know it; with --json, [{ path, name }], name null for a game the database does not know. With --databases, the databases fetched now, by console.',
+  examples: ['retro-lookup', 'retro-lookup "/groups/users/retro/megadrive/Sonic The Hedgehog 2 (W) (REV01) [!].gen"', 'retro-lookup --again', 'retro-lookup --databases'],
 };
 
 export default retroLookup;
