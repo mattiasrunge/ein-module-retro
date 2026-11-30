@@ -31,7 +31,7 @@ archive.
 
 ## Install
 
-It needs EiN's games module (`games`, 0.1.1-dev.2 or later, whose engine kit it
+It needs EiN's games module (`games`, 0.2.2 or later, whose engine kit it
 runs on) and an EiN whose modules may have Web Workers (module API 0.15.77). As an administrator, open
 **Settings → Modules**, choose **Install**, and give
 `https://github.com/mattiasrunge/ein-module-retro` under **From a repository**.
@@ -55,27 +55,77 @@ it. Files and folders dropped on the Games page go into `/groups/users/retro`.
 The Games page's **?** (**How to add games**) shows the same by example
 (`etc/games.d/help.md`).
 
-A game's card says the console, the year, the file's tags and its size, with
-GoodTools' country codes by the countries' names (`(JU)` is Japan, USA, `(W)`
-World), its revisions (`(REV01)`, GoodNES's `(PRG1)`) as `Rev 1`, and `(M3)` as
-3 languages. Its title, year, description and picture come from the console's
-`gamelist.xml` when there is one, as RetroPie's scraper or Skraper writes it:
-put it in the console's folder. A picture `gamelist.xml` names relative to the
+A game's card says the console, the year, the tags of its name and its size,
+with GoodTools' country codes by the countries' names (`(JU)` is Japan, USA,
+`(W)` World), its revisions (`(REV01)`, GoodNES's `(PRG1)`) as `Rev 1`, and
+`(M3)` as 3 languages. Its title, year, description and picture come from the
+console's `gamelist.xml` when there is one, as RetroPie's scraper or Skraper
+writes it: put it in the console's folder. A picture `gamelist.xml` names relative to the
 folder (`./media/images/…`, Skraper's) is used as it is; one it names elsewhere
 (RetroPie's scraper writes `~/.emulationstation/downloaded_images/<console>/…`)
 is looked for by its name in the console's `images` folder, so copy
 `downloaded_images/<console>` there as `images`. Without `gamelist.xml` a game
-is called by its file's name, without its tags, and its picture is
-`images/<file>-image.jpg` or `images/<file>.png` when there is one.
+is called by the name libretro's database knows it by, and failing that by its
+file's name, without its tags; its picture is `images/<file>-image.jpg` when
+there is one.
+
+A games folder can hold hundreds of games, and the Games page shows a game only
+once it is on a shelf, the module's, which the administrator fills for everyone,
+or a player's own. A game uploaded alone on the Games page goes on one, and for
+several the page asks; a folder copied across another way is on none. Type in
+the filter to find a game, and the pin on its card puts it on your shelf.
+
+## Looking games up
+
+A GoodTools name (`Some Game (W) (REV01) [!].gen`) is not the No-Intro name
+(`Some Game (World) (Rev A)`) the databases know a game by, so a game is
+recognised by its checksum instead. As a game is put in the games folder, the
+retro-cover pipeline runs `retro-lookup` on it, which looks the CRC32 of its ROM
+up in its console's database from
+[libretro-database](https://github.com/libretro/libretro-database), the one
+RetroArch scans games with: the ROM's own, or for a file with a header the bare
+ROM's (an iNES header, a Super NES copier's, a Mega Drive `.smd`'s interleaving),
+out of its ZIP archive when it is zipped. What the database says is kept on the
+game's file as attributes: its No-Intro name (`retroName`), year
+(`retroYear`), developer (`retroDeveloper`), publisher (`retroPublisher`), genre
+(`retroGenre`) and the most who play it at once (`retroPlayers`), with when it
+was looked up and whether it was found (`retroLookup`, `{ at, found }`), so a
+game the database does not know, an unlicensed cartridge or a hack, is not
+asked for again. The game's card is then called by that name, without its tags,
+says its year and the name's tags, and under its title its genre, developer,
+publisher and players; a game for one player is not hosted. What
+`gamelist.xml` says of a game comes first, then the attributes, then the file's
+name.
+
+A game found gets its box art from
+[libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails),
+`Named_Boxarts/<No-Intro name>.png`, as `images/<file>-boxart.png`, unless it
+has a picture of a scraper's or one chosen on its page.
+
+What leaves the house is two kinds of download, both from GitHub: a console's database
+(`rdb/<console>.rdb`, 0.3 to 6 MB), once, the first time one of its games is
+looked up, into `/groups/users/retro/.db/<console>.rdb`; and a known game's box
+art, by its No-Intro name. Nothing is asked for a game the database does not
+know. Only the administrator may fetch from the internet in EiN, so
+`retro-lookup` is the administrator's, as the pipeline runs it: `retro-lookup`
+looks up every game not looked up yet, as a folder copied across another way,
+`retro-lookup <file>` one, and `retro-lookup --again` looks again. **Look up
+again** under ⋮ on a game's page does the same for that game, for the
+administrator.
+
+## Pictures
+
+A game's picture is the one chosen on its page, else one of a scraper's
+(`gamelist.xml`'s, or `images/<file>-image.jpg`), else its box art, else one
+taken from the game itself.
 
 A game with no picture gets one from the game itself, as it is put in the games
-folder. The retro-cover pipeline starts when a file's upload there has ended
+folder, once it has been looked up. The retro-cover pipeline starts when a file's upload there has ended
 and runs `retro-cover` on it, which runs the game on its core with nobody at the
 controls for 15 seconds of the game's own time (about a second's work) and keeps
 the most colourful frame it saw as `images/<file>.png`: a black screen or a
 publisher's logo, a colour or two on one ground, loses to the title screen. A
-picture someone puts there instead, or one `gamelist.xml` names, is used from
-then on. While a game runs, **Use this frame as cover** under ⋮ on its page
+picture someone puts there instead is used from then on. While a game runs, **Use this frame as cover** under ⋮ on its page
 makes the frame on the screen its picture instead, in the same place. An
 administrator runs `retro-cover` for every game without a picture,
 `retro-cover <file>` for one, and `retro-cover --again` to take again the
@@ -83,12 +133,6 @@ pictures the module took, which leaves alone those chosen on a game's page.
 
 The games module keeps the games folder out of EiN's media work, so its
 pictures are never taken for the family's photos.
-
-A games folder can hold hundreds of games, and the Games page shows a game only
-once it is on a shelf, the module's, which the administrator fills for everyone,
-or a player's own. A game uploaded alone on the Games page goes on one, and for
-several the page asks; a folder copied across another way is on none. Type in
-the filter to find a game, and the pin on its card puts it on your shelf.
 
 ## Play
 
@@ -182,14 +226,17 @@ When everyone else leaves, the one left plays on alone.
 | `etc/games.d/games.json`                        | The games module's drop-in: how the games are listed, where they are, which dropped files are.                                   |
 | `etc/games.d/help.md`                           | How to add games, by example, which the Games page's **?** shows.                                                                |
 | `bin/retro-games`                               | Lists the games (`--json` for the Games page), or the one game in a file given.                                                  |
-| `bin/retro-cover`, `pipelines/retro-cover.yaml` | Takes a picture of a game from the game itself, as it is put in the games folder.                                                |
+| `bin/retro-cover`, `pipelines/retro-cover.yaml` | Looks a game up, then takes a picture of it from the game itself, as it is put in the games folder.                              |
+| `bin/retro-lookup`, `lib/lookup.ts`             | Looks games up in libretro's database by their CRC32, keeps what it says on their files, and fetches their box art.              |
+| `lib/rdb.ts`                                    | Reads RetroArch's databases; the CRC32, and a ROM without its header.                                                            |
 | `lib/systems.ts`                                | The consoles: their cores, folders and extensions.                                                                               |
 | `lib/catalog.ts`                                | Finds the games in the games folder.                                                                                             |
 | `lib/gamelist.ts`                               | Reads EmulationStation's `gamelist.xml`.                                                                                         |
 | `lib/zip.ts`                                    | Reads a ZIP archive's names, and one file out of it.                                                                             |
 | `lib/rom.ts`                                    | A game's own file out of its file, zipped or not.                                                                                |
 | `lib/covers.ts`, `lib/capture-worker.ts`        | Runs a game in a worker of its own and keeps its most colourful frame as its picture.                                            |
-| `ui/adapter.ts`                                 | The games module's adapter: the pad, F2 and F4, what is kept, and a game listed by its file for a share link.                    |
+| `ui/adapter.ts`                                 | The games module's adapter: the pad, F2 and F4, what is kept, Look up again, and a game listed by its file for a share link.     |
+| `ui/retro/lookup.tsx`                           | Look up again, in ⋮ on a game's page, for the administrator.                                                                     |
 | `ui/retro/retropad.ts`                          | The RetroPad: its colours, each console's buttons by their names, a three-button Mega Drive game.                                |
 | `ui/retro/pad.tsx`                              | The RetroPad drawn with the player's keys, to look at in the header and to change in the Keys dialog.                            |
 | `ui/retro/keys.ts`                              | The player's keys: RetroArch's, else theirs from `~/.games/retro/keys.json`.                                                     |
@@ -199,6 +246,7 @@ When everyone else leaves, the one left plays on alone.
 | `ui/retro/start.ts`                             | What the page and the worker share: the worker's start message, its keys, the gamepads.                                          |
 | `ui/retro/net.ts`                               | Playing together in the worker: the host's console handed over, and each frame run once both players' buttons are in.            |
 | `test/net.test.ts`                              | Two players' ends of a game played together, over a stand-in for the relay.                                                      |
+| `test/rdb.test.ts`                              | A database read by CRC32, and the bare ROM of a file with a header.                                                              |
 | `ui/retro/input.ts`                             | The keyboard's and the gamepads' buttons, as libretro's joypad's.                                                                |
 | `ui/pages/game.tsx`                             | The route `/games/retro/:game`, the games module's page with this module's adapter.                                              |
 | `assets/<core>.js`, `.wasm`                     | The built cores, committed, since a module is installed as its repository stands. `assets/cores-build.txt` says what built them. |

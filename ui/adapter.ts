@@ -1,6 +1,7 @@
 import type { GameAdapter } from '@games/adapter';
 import type { Game } from '../lib/api.ts';
 import { startRetro } from './retro/engine.ts';
+import { lookupDialog } from './retro/lookup.tsx';
 import { KeyPad } from './retro/pad.tsx';
 import { hasPad } from './retro/retropad.ts';
 import { touch } from './retro/touch.ts';
@@ -33,4 +34,6 @@ export const adapter: GameAdapter<Game> = {
   kept: { pattern: KEPT, depth: 0, shared: SHARED },
   // The consoles drew for a 4:3 television, whatever their pixels.
   frame: { width: 640, height: 480 },
+  // Look up again, for the administrator.
+  dialogs: [lookupDialog],
 };

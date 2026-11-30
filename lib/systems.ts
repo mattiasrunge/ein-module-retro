@@ -20,6 +20,8 @@ export type System = {
   extensions: string[];
   /** Those a file in the games folder itself is known by, which another console's file never has. */
   own: string[];
+  /** What libretro calls it: the name of its database in libretro-database and of its box art in libretro-thumbnails. */
+  libretro: string;
 };
 
 export const SYSTEMS: System[] = [
@@ -31,6 +33,7 @@ export const SYSTEMS: System[] = [
     folders: ['nes', 'famicom', 'fds'],
     extensions: ['nes', 'fds', 'unf', 'unif'],
     own: ['nes', 'fds', 'unf', 'unif'],
+    libretro: 'Nintendo - Nintendo Entertainment System',
   },
   {
     id: 'snes',
@@ -40,6 +43,7 @@ export const SYSTEMS: System[] = [
     folders: ['snes', 'sfc', 'superfamicom'],
     extensions: ['sfc', 'smc', 'fig', 'swc'],
     own: ['sfc', 'smc', 'fig', 'swc'],
+    libretro: 'Nintendo - Super Nintendo Entertainment System',
   },
   {
     id: 'megadrive',
@@ -50,6 +54,7 @@ export const SYSTEMS: System[] = [
     // `.bin` is every console's, so a `.bin` is the Mega Drive's only in its folder, or by its header (`isMegaDrive`).
     extensions: ['md', 'gen', 'smd', 'bin'],
     own: ['md', 'gen', 'smd'],
+    libretro: 'Sega - Mega Drive - Genesis',
   },
   {
     id: 'mastersystem',
@@ -59,6 +64,7 @@ export const SYSTEMS: System[] = [
     folders: ['mastersystem'],
     extensions: ['sms'],
     own: ['sms'],
+    libretro: 'Sega - Master System - Mark III',
   },
 ];
 

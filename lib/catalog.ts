@@ -1,5 +1,5 @@
 import type { Command, NodeAttrs } from '@ein/client';
-import type { Game } from './api.ts';
+import type { Game, LookupAttrs } from './api.ts';
 import { type Listed, parseGamelist, shortDescription } from './gamelist.ts';
 import { extensionOf, isMegaDrive, type System, systemOfFile, systemOfFolder, SYSTEMS } from './systems.ts';
 import { centralDirectory, ZIP_TAIL, zipEntries } from './zip.ts';
@@ -115,14 +115,23 @@ async function zipNames(cmd: Command, path: string, size: number): Promise<strin
   return zipEntries(await readRange(cmd, path, directory.offset, directory.size)).map((entry) => entry.name);
 }
 
-type File = { name: string; size: number };
+/**
+ * The attribute `retro-cover` marks the picture it took with: the picture's sha256, which a picture
+ * put in its place, from a game's page or by hand, does not have.
+ */
+export const COVER_TAKEN = 'retroCoverSha256';
+
+/** A file's attributes the module reads: its size, its sha256, and what `retro-lookup` and `retro-cover` keep on it. */
+type FileAttrs = NodeAttrs & LookupAttrs & { size?: number; sha256?: string; [COVER_TAKEN]?: string };
+
+type File = { name: string; size: number; attrs: FileAttrs };
 
 /** The files in `path`, and the names of the folders in it; none when it is not there. */
 async function listFolder(cmd: Command, path: string): Promise<{ files: File[]; folders: string[] }> {
-  const children = await cmd.sys.vfs.children<NodeAttrs & { size?: number }>(cmd.access, path).catch(() => []);
+  const children = await cmd.sys.vfs.children<FileAttrs>(cmd.access, path).catch(() => []);
   const visible = children.filter((child) => !child.name.startsWith('.'));
   return {
-    files: visible.filter((child) => child.node.type !== 'directory').map((child) => ({ name: child.name, size: child.node.attrs.size ?? 0 })),
+    files: visible.filter((child) => child.node.type !== 'directory').map((child) => ({ name: child.name, size: child.node.attrs.size ?? 0, attrs: child.node.attrs })),
     folders: visible.filter((child) => child.node.type === 'directory').map((child) => child.name),
   };
 }
@@ -130,32 +139,53 @@ async function listFolder(cmd: Command, path: string): Promise<{ files: File[]; 
 /** A game found: its console, its file in `folder`, and in an archive the file that is the game when known. */
 type Found = { system: System; folder: string; file: File; entry?: string };
 
-/** The pictures of a console's folder that a game without one in `gamelist.xml` is shown with: in `images`, by the game's file's name. */
-type Pictures = { folder: string; names: Set<string> };
+/** The pictures of a console's folder that a game without one in `gamelist.xml` is shown with: in `images`, by the game's file's name, with their attributes. */
+type Pictures = { folder: string; files: Map<string, FileAttrs> };
+
+/** Whether a picture with the attributes `attrs` is the one `retro-cover` took, not one put in its place since. */
+export const coverTaken = (attrs: FileAttrs): boolean => typeof attrs.sha256 === 'string' && attrs.sha256 === attrs[COVER_TAKEN];
 
 /** Where the module's own picture of the game `found` is: `images/<file>.png` in its folder, taken from the game by `retro-cover` or on its page. */
 const ownCover = (found: Found): string => `${found.folder}/images/${stemOf(found.file.name)}.png`;
 
+/** Where the game's box art from libretro-thumbnails is: `images/<file>-boxart.png` in its folder. */
+const boxart = (found: Found): string => `${found.folder}/images/${stemOf(found.file.name)}-boxart.png`;
+
 /**
- * The game's picture, as a path in EiN's tree: the module's own (`ownCover`), taken from the game
- * itself, which wins as a player chose it or nothing else was there; else the one `listed` names,
- * one relative to the console's folder as it is, one elsewhere (RetroPie's scraper writes
+ * The game's picture, as a path in EiN's tree: the module's own (`ownCover`) when a player chose it
+ * on the game's page or put it there by hand; else the one `listed` names, one relative to the
+ * console's folder as it is, one elsewhere (RetroPie's scraper writes
  * `~/.emulationstation/downloaded_images/<console>/…`) by its name in the folder's `images`; else
- * the one in `images` named after the game's file as RetroPie's scraper names them (`<file>-image.jpg`).
+ * the one in `images` named after the game's file as RetroPie's scraper names them
+ * (`<file>-image.jpg`); else its box art (`boxart`); else the module's own that `retro-cover` took
+ * from the game itself.
  */
 function coverOf(found: Found, listed: Listed | undefined, pictures: Pictures): string | undefined {
   const stem = stemOf(found.file.name);
-  const named = (name: string) => pictures.names.has(name) ? `${pictures.folder}/${name}` : undefined;
-  const own = named(`${stem}.png`);
-  if (own) return own;
+  const named = (name: string) => pictures.files.has(name) ? `${pictures.folder}/${name}` : undefined;
+  const own = pictures.files.get(`${stem}.png`);
+  if (own && !coverTaken(own)) return ownCover(found);
   const image = listed?.image;
   if (image?.startsWith('./')) return `${found.folder}/${image.slice(2)}`;
-  if (image) return named(image.split('/').at(-1)!);
-  for (const name of [`${stem}-image.jpg`, `${stem}-image.png`, `${stem}.jpg`]) {
+  const scraped = image ? named(image.split('/').at(-1)!) : undefined;
+  if (scraped) return scraped;
+  for (const name of [`${stem}-image.jpg`, `${stem}-image.png`, `${stem}.jpg`, `${stem}-boxart.png`]) {
     const cover = named(name);
     if (cover) return cover;
   }
-  return undefined;
+  return own ? ownCover(found) : undefined;
+}
+
+/** Genre, developer, publisher and players, as a line under a game's title says them: `Action · by Sega Technical Institute · published by Sega · 1–2 players`. */
+function aboutOf(attrs: LookupAttrs): string | undefined {
+  const { retroGenre: genre, retroDeveloper: developer, retroPublisher: publisher, retroPlayers: players } = attrs;
+  const parts = [
+    genre,
+    developer && `by ${developer}`,
+    publisher && publisher !== developer && `published by ${publisher}`,
+    players && (players === 1 ? '1 player' : `1–${players} players`),
+  ].filter((part) => part);
+  return parts.length > 0 ? parts.join(' · ') : undefined;
 }
 
 /** The games a console's folder `folder` has, by the extensions of `system`'s files, zipped or not. */
@@ -179,20 +209,35 @@ async function foundLoose(cmd: Command, folder: string, file: File): Promise<Fou
   return undefined;
 }
 
-/** The game `found` is, as `retro-games` lists it, with what the console's `gamelist.xml` says of it. */
+/**
+ * The game `found` is, as `retro-games` lists it: what the console's `gamelist.xml` says of it,
+ * else what `retro-lookup` kept on its file from libretro's database, else what its file's name says.
+ */
 function gameOf(found: Found, listed: Listed | undefined, pictures: Pictures): Game {
-  const stem = stemOf(found.entry ?? found.file.name);
+  const attrs = found.file.attrs;
+  const official = attrs.retroName;
+  const stem = official ?? stemOf(found.entry ?? found.file.name);
   const cover = coverOf(found, listed, pictures);
-  const description = listed?.description ? shortDescription(listed.description) : undefined;
+  const description = listed?.description ? shortDescription(listed.description) : aboutOf(attrs);
+  const year = listed?.year ?? (attrs.retroYear ? String(attrs.retroYear) : undefined);
+  const players = listed?.players ?? attrs.retroPlayers;
   return {
     id: `${found.system.id}-${slug(stemOf(found.file.name)) || 'game'}`,
     title: listed?.name ?? titleOf(stem),
     state: 'installed',
     path: `${found.folder}/${found.file.name}`,
-    detail: [found.system.short, listed?.year, ...tagsOf(stem), sizeText(found.file.size)].filter((part) => part).join(' · '),
+    detail: [found.system.short, year, ...tagsOf(stem), sizeText(found.file.size)].filter((part) => part).join(' · '),
     ...(description ? { description } : {}),
     ...(cover ? { cover } : {}),
     coverPath: ownCover(found),
+    boxartPath: boxart(found),
+    official,
+    year,
+    developer: attrs.retroDeveloper,
+    publisher: attrs.retroPublisher,
+    genre: attrs.retroGenre,
+    players,
+    lookup: attrs.retroLookup,
     family: found.system.id,
     core: found.system.core,
     file: found.file.name,
@@ -200,7 +245,7 @@ function gameOf(found: Found, listed: Listed | undefined, pictures: Pictures): G
     size: found.file.size,
     sealed: true,
     maps: [found.system.short],
-    hostable: (listed?.players ?? 2) >= 2,
+    hostable: (players ?? 2) >= 2,
   };
 }
 
@@ -209,7 +254,7 @@ async function scraped(cmd: Command, folder: string): Promise<{ listed: Map<stri
   const xml = await readText(cmd, `${folder}/gamelist.xml`);
   const images = `${folder}/images`;
   const { files } = await listFolder(cmd, images);
-  return { listed: xml ? parseGamelist(xml) : new Map(), pictures: { folder: images, names: new Set(files.map((file) => file.name)) } };
+  return { listed: xml ? parseGamelist(xml) : new Map(), pictures: { folder: images, files: new Map(files.map((file) => [file.name, file.attrs])) } };
 }
 
 /**
@@ -248,11 +293,11 @@ export async function findGames(cmd: Command): Promise<Game[]> {
  * games folder is; what its folder's `gamelist.xml` says of it is read when the reader may.
  */
 export async function findGame(cmd: Command, path: string): Promise<Game[]> {
-  const node = await cmd.sys.vfs.get<NodeAttrs & { size?: number }>(cmd.access, path).catch(() => undefined);
+  const node = await cmd.sys.vfs.get<FileAttrs>(cmd.access, path).catch(() => undefined);
   if (!node || node.type === 'directory') return [];
   const at = path.lastIndexOf('/');
   const folder = path.slice(0, at);
-  const file = { name: path.slice(at + 1), size: node.attrs.size ?? 0 };
+  const file = { name: path.slice(at + 1), size: node.attrs.size ?? 0, attrs: node.attrs };
   const system = systemOfFolder(folder.slice(folder.lastIndexOf('/') + 1));
   const found = system ? gamesInFolder(system, folder, [file])[0] : await foundLoose(cmd, folder, file);
   if (!found) return [];

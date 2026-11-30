@@ -2,7 +2,8 @@ import type { Command } from '@ein/client';
 import { encodePng } from '@games/png';
 import type { Game } from './api.ts';
 import type { Capture, Captured } from './capture-worker.ts';
-import { romOf } from './rom.ts';
+import { COVER_TAKEN, coverTaken } from './catalog.ts';
+import { readFile, romOf } from './rom.ts';
 
 /** The module in EiN's tree, where its cores and this worker's code are. */
 const MODULE = '/usr/modules/retro';
@@ -13,33 +14,20 @@ const SECONDS = 15;
 /** How long the worker may take before it is given up on: far longer than a game's 15 seconds take. */
 const TIMEOUT_MS = 60_000;
 
-/** The file at `path`, whole. */
-async function readWhole(cmd: Command, path: string): Promise<Uint8Array<ArrayBuffer>> {
-  const handle = await cmd.sys.vfs.open(cmd.access, path, { mode: 'r' });
-  try {
-    return new Uint8Array(await new Response(handle.readable).arrayBuffer());
-  } finally {
-    await handle.close();
-  }
-}
-
-/** The attribute `takeCover` marks its picture with: the picture's sha256, which a picture put in its place, from a game's page or by hand, does not have. */
-const TAKEN = 'retroCoverSha256';
-
 /** Whether `game`'s picture is the one `takeCover` took, not one put in its place since. */
 export async function takenByModule(cmd: Command, game: Game): Promise<boolean> {
   if (game.cover !== game.coverPath) return false;
   const node = await cmd.sys.vfs.get(cmd.access, game.coverPath).catch(() => undefined);
-  return !!node && typeof node.attrs.sha256 === 'string' && node.attrs.sha256 === node.attrs[TAKEN];
+  return !!node && coverTaken(node.attrs);
 }
 
 /** Run `game` in a worker of its own and answer the frame it picked, as R, G, B, A bytes. */
 async function captureFrame(cmd: Command, game: Game): Promise<{ width: number; height: number; rgba: Uint8Array }> {
   const [glueText, wasm, code, bytes] = await Promise.all([
-    readWhole(cmd, `${MODULE}/assets/${game.core}.js`),
-    readWhole(cmd, `${MODULE}/assets/${game.core}.wasm`),
-    readWhole(cmd, `${MODULE}/lib/capture-worker.ts`),
-    readWhole(cmd, game.path),
+    readFile(cmd, `${MODULE}/assets/${game.core}.js`),
+    readFile(cmd, `${MODULE}/assets/${game.core}.wasm`),
+    readFile(cmd, `${MODULE}/lib/capture-worker.ts`),
+    readFile(cmd, game.path),
   ]);
   const rom = await romOf(game, bytes);
   const glue = URL.createObjectURL(new Blob([glueText], { type: 'text/javascript' }));
@@ -87,6 +75,6 @@ export async function takeCover(cmd: Command, game: Game): Promise<string> {
     await handle.close();
   }
   const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', png)), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  await vfs.update(cmd.access, path, { attrs: { [TAKEN]: sha256 } });
+  await vfs.update(cmd.access, path, { attrs: { [COVER_TAKEN]: sha256 } });
   return path;
 }

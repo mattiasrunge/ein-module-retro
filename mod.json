@@ -5,7 +5,7 @@
   "license": "MIT AND GPL-2.0-or-later AND LicenseRef-Snes9x AND LicenseRef-GenesisPlusGX",
   "coreApi": "^0.15.79",
   "dependencies": {
-    "games": "^0.2.0-dev.1"
+    "games": "^0.2.2-dev.5"
   },
   "exports": {
     "./api": "./lib/api.ts"
@@ -14,6 +14,7 @@
     "@retro/api": "./lib/api.ts",
     "@retro/catalog": "./lib/catalog.ts",
     "@retro/covers": "./lib/covers.ts",
+    "@retro/lookup": "./lib/lookup.ts",
     "@retro/systems": "./lib/systems.ts"
   },
   "ui": {
