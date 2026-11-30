@@ -27,10 +27,10 @@ async function listFolder(cmd: Command, path: string): Promise<{ files: File[]; 
 
 /**
  * An old game: its file, its console, its title, which its id's number among others of the same id
- * followed, and where the box art an earlier lookup fetched for it would be, `images/<name>-boxart.png`
- * beside it by its No-Intro name or its file's.
+ * followed, and where the box art an earlier lookup fetched for it may be, `images/<name>-boxart.png`
+ * beside it by its file's name or its No-Intro name.
  */
-type Old = { file: File; system: System; title: string; art: string };
+type Old = { file: File; system: System; title: string; arts: string[] };
 
 const retroOldGames = async (cmd: Command): CmdReturn => {
   const top = await listFolder(cmd, OLD);
@@ -38,7 +38,8 @@ const retroOldGames = async (cmd: Command): CmdReturn => {
   const add = (file: File, system: System, entry?: string) => {
     const official = (file.attrs as { retroName?: string }).retroName;
     const folder = file.path.slice(0, file.path.lastIndexOf('/'));
-    olds.push({ file, system, title: titleOf(official ?? stemOf(entry ?? file.name)), art: `${folder}/images/${official ?? stemOf(entry ?? file.name)}-boxart.png` });
+    const names = [...new Set([stemOf(entry ?? file.name), stemOf(file.name), ...official ? [official] : []])];
+    olds.push({ file, system, title: titleOf(official ?? stemOf(entry ?? file.name)), arts: names.map((name) => `${folder}/images/${name}-boxart.png`) });
   };
   // Each file of a console's folder by the console's extensions, zipped or not, then each game's file by itself.
   for (const name of top.folders) {
@@ -58,7 +59,7 @@ const retroOldGames = async (cmd: Command): CmdReturn => {
   const seen = new Map<string, number>();
   // Names as a dropped file's, the second and on of one name `name (2)` and on, past those taken in /archive/games.
   const taken = new Set((await cmd.sys.vfs.children(cmd.access, GAMES_ROOT).catch(() => [])).map((child) => child.name));
-  const moves = await Promise.all(olds.map(async ({ file, system, art }) => {
+  const moves = await Promise.all(olds.map(async ({ file, system, arts }) => {
     const base = `${system.id}-${slug(stemOf(file.name)) || 'game'}`;
     const count = (seen.get(base) ?? 0) + 1;
     seen.set(base, count);
@@ -66,7 +67,8 @@ const retroOldGames = async (cmd: Command): CmdReturn => {
     let name = stem;
     for (let n = 2; taken.has(name); n++) name = `${stem} (${n})`;
     taken.add(name);
-    const boxart = await cmd.sys.vfs.exists(cmd.access, art) ? art : '';
+    const there = await Promise.all(arts.map((art) => cmd.sys.vfs.exists(cmd.access, art)));
+    const boxart = arts.find((_, at) => there[at]) ?? '';
     return { path: file.path, name, id: count === 1 ? base : `${base}-${count}`, boxart };
   }));
   if (cmd.json) await cmd.writeJSON(moves);

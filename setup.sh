@@ -34,10 +34,19 @@ if [ -d "$old" ]; then
     fi
   done
 
+  # Box art left beside a game moved already, as by a setup that missed it, goes on its game as well.
+  for art in "$old"/images/*-boxart.png; do
+    name=${art##*/}
+    name=${name%-boxart.png}
+    if [ -f "$art" ] && [ -e "/archive/games/$name" ]; then retro-lookup --kept "/archive/games/$name" --art "$art"; fi
+  done
   for art in "$old"/images/*-boxart.png; do
     if [ -f "$art" ]; then rm "$art"; fi
   done
-  if [ -d "$old/images" ]; then rmdir "$old/images"; fi
+  # The images folders and the consoles' folders, emptied.
+  for dir in "$old"/images "$old"/*/images "$old"/*; do
+    if [ -d "$dir" ]; then rmdir "$dir"; fi
+  done
   for left in "$old"/.servers "$old"/servers "$old"/.fetch-*; do
     if [ -d "$left" ]; then rm -r "$left"; fi
   done
