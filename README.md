@@ -31,7 +31,7 @@ archive.
 
 ## Install
 
-It needs EiN's games module (`games`, 0.2.2 or later, whose engine kit it
+It needs EiN's games module (`games`, 0.3.0-dev.1 or later, whose engine kit it
 runs on) and an EiN whose modules may have Web Workers (module API 0.15.77). As an administrator, open
 **Settings → Modules**, choose **Install**, and give
 `https://github.com/mattiasrunge/ein-module-retro` under **From a repository**.
