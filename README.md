@@ -251,6 +251,7 @@ When everyone else leaves, the one left plays on alone.
 | `ui/retro/net.ts`                               | Playing together in the worker: the host's console handed over, and each frame run once both players' buttons are in.            |
 | `test/net.test.ts`                              | Two players' ends of a game played together, over a stand-in for the relay.                                                      |
 | `test/rdb.test.ts`                              | A database read by CRC32, and the bare ROM of a file with a header.                                                              |
+| `test/catalog.test.ts`                          | A game's tags, from its GoodTools file name or its No-Intro name.                                                                |
 | `ui/retro/input.ts`                             | The keyboard's and the gamepads' buttons, as libretro's joypad's.                                                                |
 | `ui/pages/game.tsx`                             | The route `/games/retro/:game`, the games module's page with this module's adapter.                                              |
 | `assets/<core>.js`, `.wasm`                     | The built cores, committed, since a module is installed as its repository stands. `assets/cores-build.txt` says what built them. |

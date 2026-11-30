@@ -69,8 +69,13 @@ function tagName(tag: string): string {
   return tag;
 }
 
-/** The words in a file's name in its brackets, its tags (`USA`, `Rev 1`), without those in square brackets, which are a dumper's. */
-const tagsOf = (stem: string): string[] => [...stem.matchAll(/\(([^)]*)\)/g)].map((match) => tagName(match[1].trim())).filter((tag) => tag !== '');
+/**
+ * The words in a name's brackets, its tags, without those in square brackets, which are a dumper's:
+ * a GoodTools file name's as a person reads them (`JU` → `Japan, USA`), a No-Intro name's
+ * (`official`), already written out (`USA`, `Rev A`), as they are.
+ */
+export const tagsOf = (stem: string, official = false): string[] =>
+  [...stem.matchAll(/\(([^)]*)\)/g)].map((match) => official ? match[1].trim() : tagName(match[1].trim())).filter((tag) => tag !== '');
 
 /** A file's name as a game's title: without its extension, its tags and a dumper's marks. */
 const titleOf = (stem: string): string => stem.replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/_/g, ' ').trim() || stem;
@@ -234,7 +239,7 @@ function gameOf(found: Found, listed: Listed | undefined, pictures: Pictures, ow
     title: listed?.name ?? titleOf(stem),
     state: 'installed',
     path: `${found.folder}/${found.file.name}`,
-    detail: [found.system.short, year, ...tagsOf(stem), sizeText(found.file.size)].filter((part) => part).join(' · '),
+    detail: [found.system.short, year, ...tagsOf(stem, official !== undefined), sizeText(found.file.size)].filter((part) => part).join(' · '),
     ...(description ? { description } : {}),
     ...(cover ? { cover } : {}),
     coverPath: ownCover(found),
