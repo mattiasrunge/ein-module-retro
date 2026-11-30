@@ -37,5 +37,5 @@ snes/
 - RetroPie's scraper keeps its pictures in
   `~/.emulationstation/downloaded_images/<console>/`: copy that as `images/`
 
-A game added is on no shelf, so the Games page shows it only to the filter:
-type its name, and pin it to keep it on the page.
+Several games uploaded at once are shown only if you say so; the filter finds
+them either way, and the pin on a card keeps it on the page.

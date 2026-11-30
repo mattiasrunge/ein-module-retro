@@ -84,11 +84,11 @@ pictures the module took, which leaves alone those chosen on a game's page.
 The games module keeps the games folder out of EiN's media work, so its
 pictures are never taken for the family's photos.
 
-A games folder can hold hundreds of games, so they are kept on shelves: while
-the Games page's filter is empty it shows a console game only once it is on a
-shelf, the module's, which the administrator fills for everyone, or a player's
-own. A game added is on none. Type in the filter to find it, and the pin on its
-card puts it on your shelf.
+A games folder can hold hundreds of games, and the Games page shows a game only
+once it is on a shelf, the module's, which the administrator fills for everyone,
+or a player's own. A game uploaded alone on the Games page goes on one, and for
+several the page asks; a folder copied across another way is on none. Type in
+the filter to find a game, and the pin on its card puts it on your shelf.
 
 ## Play
 

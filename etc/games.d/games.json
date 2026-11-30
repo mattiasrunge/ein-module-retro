@@ -4,7 +4,6 @@
   "route": "/games/retro",
   "list": "retro-games",
   "folder": "/groups/users/retro",
-  "shelf": true,
   "multiplayer": {
     "modes": [{ "value": "together", "label": "Together" }],
     "maxPlayers": 2,
