@@ -105,10 +105,10 @@ has a picture of a scraper's or one chosen on its page.
 What leaves the house is two kinds of download, both from GitHub: the four
 consoles' databases (`rdb/<console>.rdb`, 10 MB together), once, as the module
 is installed, into `/groups/users/retro/.db/<console>.rdb`; and a known game's
-box art, by its No-Intro name. The retro-databases service fetches the
-databases: EiN starts it as the module is installed and at each of its own
-starts, and it fetches those not there yet (`retro-lookup --databases`) and
-ends. Should GitHub not answer then, a game's lookup fetches its console's. Nothing is asked for a game the database does not
+box art, by its No-Intro name. The module's `setup.sh` fetches the databases
+not there yet (`retro-lookup --databases`): EiN runs it at each setup of the
+module, as it is installed, updated and at every start. Should GitHub not
+answer then, the next setup fetches them, or a game's lookup its console's. Nothing is asked for a game the database does not
 know. Only the administrator may fetch from the internet in EiN, so
 `retro-lookup` is the administrator's, as the pipeline runs it: `retro-lookup`
 looks up every game not looked up yet, as a folder copied across another way,
@@ -231,7 +231,7 @@ When everyone else leaves, the one left plays on alone.
 | `bin/retro-games`                               | Lists the games (`--json` for the Games page), or the one game in a file given.                                                  |
 | `bin/retro-cover`, `pipelines/retro-cover.yaml` | Looks a game up, then takes a picture of it from the game itself, as it is put in the games folder.                              |
 | `bin/retro-lookup`, `lib/lookup.ts`             | Looks games up in libretro's database by their CRC32, keeps what it says on their files, and fetches their box art.              |
-| `services/retro-databases/`                     | Fetches the consoles' databases as the module is installed and at each start of EiN, those not there yet.                        |
+| `setup.sh`                                      | Fetches the consoles' databases not there yet, at each setup of the module.                                                      |
 | `lib/rdb.ts`                                    | Reads RetroArch's databases; the CRC32, and a ROM without its header.                                                            |
 | `lib/systems.ts`                                | The consoles: their cores, folders and extensions.                                                                               |
 | `lib/catalog.ts`                                | Finds the games in the games folder.                                                                                             |

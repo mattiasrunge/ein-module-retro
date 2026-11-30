@@ -3,7 +3,7 @@
  * (W) (REV01) [!].gen`) cannot be matched by: its No-Intro name, year, developer, publisher, genre
  * and players kept on its file, and its box art from libretro-thumbnails. Both are fetched from
  * GitHub, with EiN's `curl`, which only the administrator may run: each console's database once, as
- * the module is installed (`fetchDatabases`, which the retro-databases service runs), and a known
+ * the module is set up (`fetchDatabases`, which its `setup.sh` runs), and a known
  * game's box art by its No-Intro name.
  */
 import type { Command, NodeAttrs } from '@ein/client';
@@ -72,7 +72,7 @@ export async function fetchDatabases(cmd: Command): Promise<System[]> {
   return fetched;
 }
 
-/** The console's database, by CRC32; fetched now when it is not there, as the fetch at install failed. */
+/** The console's database, by CRC32; fetched now when it is not there, as the fetch at setup failed. */
 async function database(cmd: Command, system: System): Promise<Map<string, Known>> {
   await fetchDatabase(cmd, system);
   return parseRdb(await readFile(cmd, databasePath(system)));

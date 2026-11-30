@@ -1,5 +1,0 @@
-{
-  "description": "Fetches the database of each console from libretro-database that the games folder lacks, as the module is installed and at each start of EiN, then ends",
-  "restartPolicy": "on-failure",
-  "workClass": "background"
-}
