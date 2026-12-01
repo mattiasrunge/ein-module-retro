@@ -31,8 +31,8 @@ export const DEFAULT_KEYS: Keys = {
   SELECT: 'ShiftRight',
 };
 
-/** The keys that are never a button's: those saving and loading the machine, fullscreen, and Escape, which lets go of a change. */
-export const RESERVED = new Set(['F2', 'F4', 'F11', 'Escape']);
+/** The keys that are never a button's: those saving and loading the machine, a screenshot, fullscreen, and Escape, which lets go of a change. */
+export const RESERVED = new Set(['F2', 'F4', 'F8', 'F11', 'Escape']);
 
 /** The file the player's keys are kept in among their kept files, once for every game (the adapter's `kept.shared`). */
 export const KEYS_FILE = 'keys.json';
