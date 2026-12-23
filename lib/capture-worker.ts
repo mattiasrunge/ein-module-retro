@@ -1,12 +1,16 @@
 /**
  * A game's picture taken from the game itself, in a worker of EiN's process of its own:
- * `retro-cover` (`covers.ts`) makes the worker from this file's text and hands it the core's
+ * `retro-cover` (`covers.ts`) starts the worker and hands it the core's
  * glue as a URL it imports, the core's wasm and the game's file. The worker runs the game as fast
  * as it can, with nobody at the controls, for `seconds` of the game's own time, looks at a frame
  * every `EVERY` frames, and answers the most colourful one: a black screen and a publisher's logo,
- * a colour or two on one ground, lose to the title screen. It imports nothing itself, so it runs
- * as it is.
+ * a colour or two on one ground, lose to the title screen.
+ *
+ * On EiN's thread this file only says where it is, the URL EiN loaded it by, which `covers.ts`
+ * starts the worker from.
  */
+
+export const WORKER_URL = import.meta.url;
 
 /** What the service asks: take a picture of the game in `rom`, called `name`, on the core whose glue is at `glue`. */
 export type Capture = { type: 'capture'; glue: string; wasm: Uint8Array; rom: Uint8Array; name: string; seconds: number };
@@ -74,10 +78,15 @@ function capture({ glue, wasm, rom, name, seconds }: Capture): Promise<Captured>
   })().catch((error): Captured => ({ type: 'failed', error: error instanceof Error ? error.message : String(error) }));
 }
 
-/** The worker's own scope, which the DOM's types call a window. */
-const scope = self as unknown as { onmessage: (event: MessageEvent<Capture>) => void; postMessage(message: Captured, transfer: Transferable[]): void };
+/** The worker's own scope. */
+type Scope = { onmessage: ((event: MessageEvent<Capture>) => void) | null; postMessage(message: Captured, transfer: Transferable[]): void };
 
-scope.onmessage = async ({ data }) => {
-  const answer = await capture(data);
-  scope.postMessage(answer, answer.type === 'captured' ? [answer.rgba.buffer as ArrayBuffer] : []);
-};
+/** Answer each game `scope`, the worker's, is asked a picture of. */
+function serve(scope: Scope) {
+  scope.onmessage = async ({ data }) => {
+    const answer = await capture(data);
+    scope.postMessage(answer, answer.type === 'captured' ? [answer.rgba.buffer as ArrayBuffer] : []);
+  };
+}
+
+if ('WorkerGlobalScope' in globalThis) serve(globalThis as unknown as Scope);

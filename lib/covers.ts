@@ -2,11 +2,11 @@ import type { Command } from '@ein/client';
 import { keepCover } from '@games/cover';
 import { encodePng } from '@games/png';
 import type { Game } from './api.ts';
-import type { Capture, Captured } from './capture-worker.ts';
+import { type Capture, type Captured, WORKER_URL } from './capture-worker.ts';
 import { COVER_TAKEN, coverTaken } from './catalog.ts';
 import { readFile, romOf } from './rom.ts';
 
-/** The module in EiN's tree, where its cores and this worker's code are. */
+/** The module in EiN's tree, where its cores are. */
 const MODULE = '/usr/modules/retro';
 
 /** How much of the game's own time the worker runs it for: past the publishers' logos to the title screen. */
@@ -24,15 +24,14 @@ export async function takenByModule(cmd: Command, game: Game): Promise<boolean> 
 
 /** Run `game` in a worker of its own and answer the frame it picked, as R, G, B, A bytes. */
 async function captureFrame(cmd: Command, game: Game): Promise<{ width: number; height: number; rgba: Uint8Array }> {
-  const [glueText, wasm, code, bytes] = await Promise.all([
+  const [glueText, wasm, bytes] = await Promise.all([
     readFile(cmd, `${MODULE}/assets/${game.core}.js`),
     readFile(cmd, `${MODULE}/assets/${game.core}.wasm`),
-    readFile(cmd, `${MODULE}/lib/capture-worker.ts`),
     readFile(cmd, game.rom),
   ]);
   const rom = await romOf(game, bytes);
   const glue = URL.createObjectURL(new Blob([glueText], { type: 'text/javascript' }));
-  const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'application/typescript' })), { type: 'module' });
+  const worker = new Worker(WORKER_URL, { type: 'module' });
   try {
     const answer = await new Promise<Captured>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`no picture after ${TIMEOUT_MS / 1000} seconds`)), TIMEOUT_MS);
