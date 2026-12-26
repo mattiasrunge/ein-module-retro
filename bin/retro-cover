@@ -35,7 +35,7 @@ retroCover.spec = {
   effect: 'write' as const,
   json: false,
   description:
-    "Take a picture of a console game from the game itself: run it for 15 seconds of its own time and keep the most colourful frame, its title screen as a rule, as coverPhoto in its node. Without a path, every game that has no picture. A game with a picture of its own, its box art or one chosen on its page or put there by hand, keeps it. A path that is no game of the module's, nor a file in one, is let be. The retro-cover pipeline runs it on each ROM put in a game",
+    "Take a picture of a console game from the game itself: run it for 15 seconds of its own time, or up to a minute while it shows nothing, and keep the most colourful frame, its title screen as a rule, as coverPhoto in its node. Without a path, every game that has no picture. A game with a picture of its own, its box art or one chosen on its page or put there by hand, keeps it. A path that is no game of the module's, nor a file in one, is let be. The retro-cover pipeline runs it on each ROM put in a game",
   args: [{ name: 'path', type: 'string' as const, description: 'a game, its node or its ROM, or several; none for every game without a picture' }],
   flags: [{ name: 'again', type: 'boolean' as const, description: 'take the picture again of a game whose picture the module took before' }],
   examples: ['retro-cover', "retro-cover '/archive/games/Sonic The Hedgehog 2 (W) (REV01) [!]'", 'retro-cover --again'],

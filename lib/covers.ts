@@ -9,11 +9,8 @@ import { readFile, romOf } from './rom.ts';
 /** The module in EiN's tree, where its cores are. */
 const MODULE = '/usr/modules/retro';
 
-/** How much of the game's own time the worker runs it for: past the publishers' logos to the title screen. */
-const SECONDS = 15;
-
-/** How long the worker may take before it is given up on: far longer than a game's 15 seconds take. */
-const TIMEOUT_MS = 60_000;
+/** How long the worker may take before it is given up on: far longer than the minute of a game's own time it runs one for at most takes. */
+const TIMEOUT_MS = 180_000;
 
 /** Whether `game`'s picture is the one `takeCover` took, not one put in its place since. */
 export async function takenByModule(cmd: Command, game: Game): Promise<boolean> {
@@ -44,7 +41,7 @@ async function captureFrame(cmd: Command, game: Game): Promise<{ width: number; 
         clearTimeout(timer);
         reject(new Error(event.message));
       };
-      worker.postMessage({ type: 'capture', glue, wasm, rom: rom.data, name: rom.name, seconds: SECONDS } satisfies Capture, [wasm.buffer, rom.data.buffer]);
+      worker.postMessage({ type: 'capture', glue, wasm, rom: rom.data, name: rom.name } satisfies Capture, [wasm.buffer, rom.data.buffer]);
     });
     if (answer.type === 'failed') throw new Error(answer.error);
     return answer;

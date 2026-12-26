@@ -24,7 +24,7 @@ steps:
     description: Look the game up in libretro's database by its CRC32, and fetch its box art
   cover:
     command: retro-cover $NODE_PATH
-    description: Run the game for 15 seconds of its own time and keep its most colourful frame as its picture
+    description: Run the game for 15 seconds of its own time, up to a minute while it shows nothing, and keep its most colourful frame as its picture
     dependsOn: [lookup]
 
 options:

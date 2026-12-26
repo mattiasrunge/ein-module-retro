@@ -132,7 +132,11 @@ upload into a game has ended and runs `retro-cover` on it, which runs the game
 on its core with nobody at the controls for 15 seconds of the game's own time
 (about a second's work) and keeps the most colourful frame it saw as
 `coverPhoto` in the game's node: a black screen or a publisher's logo, a colour
-or two on one ground, loses to the title screen. A picture someone puts there
+or two on one ground, loses to the title screen. A game that shows nothing by
+then, as one that stays dark or tells its story in plain text first, runs on
+until 15 seconds after something shows, a minute at most (about five seconds'
+work); one that only ever shows a title of few colours gets that, and one that
+stays blank gets none. A picture someone puts there
 instead is used from then on. While a game runs, **Use this frame as cover**
 under ⋮ on its page makes the frame on the screen its picture instead, in the
 same place. An administrator runs `retro-cover` for every game without a
